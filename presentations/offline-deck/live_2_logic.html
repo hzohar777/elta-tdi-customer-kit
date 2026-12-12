@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Live + Monitored — The Logic</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:5; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:4; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:4; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:5; font-weight:700; text-transform:uppercase; }
+  main{ position:fixed; top:100px; left:36px; right:36px; bottom:58px; z-index:3; display:flex; align-items:center; gap:34px; overflow:hidden; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:4; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  .col-diagram{ flex:0 0 auto; }
+  .col-text{ flex:1; min-width:0; }
+  .lead{ font-size:clamp(12.5px,1.5vw,15px); color:var(--navy2); line-height:1.6; margin:0; }
+  .lead b{ color:var(--navy); }
+  .legend-row{ display:flex; align-items:center; gap:10px; font-size:clamp(12px,1.3vw,13.5px); color:var(--dim); margin-top:14px; }
+  .legend-dot{ width:11px; height:11px; border-radius:50%; flex:0 0 auto; }
+</style>
+</head>
+<body>
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header><h1>Live + Monitored — The Logic</h1></header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Live + Monitored · 2 / 4</div>
+
+<main>
+  <div class="col-diagram">
+    <svg width="470" height="270" viewBox="0 0 380 200">
+      <line x1="190" y1="10" x2="190" y2="190" stroke="#e2e7ec" stroke-width="1.4"/>
+
+      <text x="95" y="24" fill="#4f7f96" font-size="11" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700">LIVE INGESTION</text>
+      <rect x="52" y="80" width="32" height="30" rx="6" fill="#f6f8fa" stroke="#8a99ab" stroke-width="1.4"/>
+      <text x="68" y="99" fill="#5b6b7c" font-size="9" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">poll</text>
+      <path d="M88,95 L118,95" stroke="#4f7f96" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+      <rect x="122" y="70" width="56" height="50" rx="6" fill="rgba(79,127,150,.10)" stroke="#4f7f96" stroke-width="1.6"/>
+      <text x="150" y="92" fill="#1c2b45" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700">live_</text>
+      <text x="150" y="104" fill="#1c2b45" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700">tracks</text>
+      <text x="115" y="150" fill="#5b6b7c" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">every few seconds,</text>
+      <text x="115" y="163" fill="#5b6b7c" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">server-clock timestamped</text>
+
+      <text x="285" y="24" fill="#b5583f" font-size="11" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700">MONITOR &amp; CONTROL</text>
+      <rect x="220" y="55" width="130" height="18" rx="3" fill="#f6f8fa" stroke="#e2e7ec" stroke-width="1"/>
+      <text x="227" y="67" fill="#4f7f96" font-size="7.5" font-family="SF Mono, Consolas, monospace" font-weight="700">18422</text>
+      <text x="254" y="67" fill="#5b6b7c" font-size="7.5" font-family="SF Mono, Consolas, monospace">INSERT live_tracks</text>
+      <rect x="220" y="76" width="130" height="18" rx="3" fill="#f6f8fa" stroke="#e2e7ec" stroke-width="1"/>
+      <text x="227" y="88" fill="#4f7f96" font-size="7.5" font-family="SF Mono, Consolas, monospace" font-weight="700">18430</text>
+      <text x="254" y="88" fill="#5b6b7c" font-size="7.5" font-family="SF Mono, Consolas, monospace">SELECT track_points</text>
+      <rect x="220" y="97" width="130" height="18" rx="3" fill="rgba(181,88,63,.14)" stroke="#b5583f" stroke-width="1.3"/>
+      <text x="227" y="109" fill="#b5583f" font-size="7.5" font-family="SF Mono, Consolas, monospace" font-weight="700">18447</text>
+      <text x="254" y="109" fill="#b5583f" font-size="7.5" font-family="SF Mono, Consolas, monospace">runaway 04:52</text>
+      <text x="341" y="109" fill="#b5583f" font-size="9" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700">&#10007;</text>
+      <rect x="220" y="118" width="130" height="18" rx="3" fill="#f6f8fa" stroke="#e2e7ec" stroke-width="1"/>
+      <text x="227" y="130" fill="#4f7f96" font-size="7.5" font-family="SF Mono, Consolas, monospace" font-weight="700">18451</text>
+      <text x="254" y="130" fill="#5b6b7c" font-size="7.5" font-family="SF Mono, Consolas, monospace">idle in transaction</text>
+      <text x="285" y="160" fill="#5b6b7c" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">pg_stat_activity — one</text>
+      <text x="285" y="173" fill="#b5583f" font-size="9.5" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">flagged session, cancelled</text>
+
+      <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4f7f96"/></marker></defs>
+    </svg>
+  </div>
+  <div class="col-text">
+    <p class="lead">Two independent mechanisms working side by side. A small poller keeps inserting fresh positions on a short cadence, timestamped using the <b>database server's own clock</b>, so "live" always means live relative to the data everyone queries against. Separately, a monitoring view watches every active session on the cluster — ready to cut one off if it needs to.</p>
+    <div class="legend-row"><span class="legend-dot" style="background:#4f7f96;"></span>Normal, ongoing activity</div>
+    <div class="legend-row"><span class="legend-dot" style="background:#b5583f;"></span>Flagged for intervention</div>
+  </div>
+</main>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+</body>
+</html>

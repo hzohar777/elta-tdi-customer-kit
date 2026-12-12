@@ -1,0 +1,17 @@
+{
+  "provenance": "reconstructed synthetic data; not exported from lab",
+  "scale": "presentation",
+  "distinct_tracks": 50000,
+  "objects": 30,
+  "rows": {
+    "tracks": 2000000,
+    "coop_reports": 575000,
+    "sensor_sites": 4,
+    "zones": 3
+  },
+  "time_range": [
+    "2026-08-01",
+    "2026-08-14"
+  ],
+  "warning": "Correlation results and timings are not the original lab results"
+}

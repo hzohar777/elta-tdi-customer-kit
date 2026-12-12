@@ -1,0 +1,6 @@
+*.mp4 binary
+*.whl binary
+*.parquet binary
+*.pptx binary
+*.pdf binary
+*.png binary

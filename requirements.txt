@@ -1,0 +1,3 @@
+# Customer-kit baseline; verify with the customer-approved Python 3.11 environment.
+Flask==3.1.2
+psycopg2-binary==2.9.10

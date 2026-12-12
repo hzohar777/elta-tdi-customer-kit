@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ELTA TDI Demo Summary — Integrated Deck</title>
+<style>
+  :root{
+    --accent1:#7dd3fc; --accent2:#a855f7; --accent3:#34d399;
+    --bg:#000; --panel:#0b1220; --line:#1b2a42; --dim:#8ea3bd; --text:#dce8f7;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+
+  #stage{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#000; }
+  .slide-canvas{
+    position:relative; background:#fff;
+    width:min(100vw, 177.78vh); height:min(100vh, 56.25vw);
+    box-shadow:0 0 0 1px rgba(255,255,255,.04);
+  }
+  .slide{
+    position:absolute; inset:0; display:none;
+    width:100%; height:100%;
+  }
+  .slide.active{ display:block; }
+  .slide img{ width:100%; height:100%; object-fit:contain; background:#fff; display:block; }
+  .slide iframe{ width:100%; height:100%; border:0; display:block; background:#fff; }
+
+  /* nav chrome */
+  #chrome{ position:fixed; inset:0; pointer-events:none; z-index:10; }
+  .clickzone{ position:absolute; top:0; bottom:0; width:14%; pointer-events:auto; cursor:pointer; }
+  .clickzone.left{ left:0; } .clickzone.right{ right:0; }
+
+  #bar{
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:14px; pointer-events:auto;
+    background:rgba(6,10,20,.82); border:1px solid var(--line); border-radius:30px;
+    padding:8px 10px 8px 14px; backdrop-filter:blur(8px);
+    box-shadow:0 12px 40px -10px rgba(0,0,0,.7);
+  }
+  #bar button{
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:var(--text);
+    width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:14px;
+    display:flex; align-items:center; justify-content:center; transition:background .15s;
+  }
+  #bar button:hover{ background:rgba(255,255,255,.16); }
+  #counter{ font-size:12px; color:var(--dim); min-width:56px; text-align:center; font-variant-numeric:tabular-nums; }
+  #bar .sep{ width:1px; height:20px; background:var(--line); }
+  #pdfLink{
+    display:flex; align-items:center; gap:6px; text-decoration:none;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:var(--text);
+    height:30px; padding:0 13px; border-radius:20px; font-size:11.5px; font-weight:600;
+    letter-spacing:.4px; white-space:nowrap; transition:background .15s;
+  }
+  #pdfLink:hover{ background:rgba(255,255,255,.16); }
+  #pdfLink .dl{ font-size:13px; line-height:1; }
+  #progress{ position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--accent1),var(--accent2),var(--accent3)); z-index:11; transition:width .25s ease; }
+  #hint{ position:fixed; bottom:60px; left:50%; transform:translateX(-50%); font-size:10.5px; color:#5a7291; letter-spacing:.3px; z-index:10; }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="stage"><div class="slide-canvas" id="canvas"></div></div>
+
+<div id="chrome">
+  <div class="clickzone left" id="zoneLeft"></div>
+  <div class="clickzone right" id="zoneRight"></div>
+</div>
+
+<div id="bar">
+  <button id="prevBtn">&#8249;</button>
+  <span id="counter">1 / 36</span>
+  <button id="nextBtn">&#8250;</button>
+  <span class="sep"></span>
+  <a id="pdfLink" href="ELTA_TDI_Demo_Summary.pdf" download title="Download the ELTA TDI demo summary (PDF)">
+    <span class="dl">&#8681;</span>PDF
+  </a>
+</div>
+<div id="hint">&#8592; &#8594; arrow keys or click the edges to navigate</div>
+
+<script>
+  // Slide manifest: PPT slides (pixel-accurate renders) interleaved with the
+  // deck-styled deep-dive pages, each split so nothing ever needs scrolling.
+  const SLIDES = [
+    { type:'img', src:'slide_01.png' },
+    { type:'img', src:'slide_02.png' },
+    { type:'img', src:'slide_03.png' },
+    { type:'iframe', src:'architecture_3d.html' },
+    { type:'img', src:'slide_04.png' },
+    { type:'img', src:'slide_05.png' },
+    { type:'img', src:'slide_06.png' },
+    { type:'img', src:'slide_07.png' },
+    { type:'img', src:'slide_08.png' },
+    { type:'img', src:'slide_09.png' },
+    { type:'img', src:'slide_10.png' },
+    { type:'iframe', src:'zone_1_need.html' },
+    { type:'iframe', src:'zone_2_logic.html' },
+    { type:'iframe', src:'zone_3_sql.html' },
+    { type:'iframe', src:'zone_4_result.html' },
+    { type:'img', src:'slide_11.png' },
+    { type:'iframe', src:'range_1_need.html' },
+    { type:'iframe', src:'range_2_logic.html' },
+    { type:'iframe', src:'range_3_sql.html' },
+    { type:'iframe', src:'range_4_result.html' },
+    { type:'img', src:'slide_12.png' },
+    { type:'img', src:'slide_13.png' },
+    { type:'iframe', src:'corr_1_need.html' },
+    { type:'iframe', src:'corr_2_logic.html' },
+    { type:'iframe', src:'corr_3_sql.html' },
+    { type:'iframe', src:'corr_4_result.html' },
+    { type:'img', src:'slide_14.png' },
+    { type:'img', src:'slide_15.png' },
+    { type:'iframe', src:'live_1_need.html' },
+    { type:'iframe', src:'live_2_logic.html' },
+    { type:'iframe', src:'live_3_sql.html' },
+    { type:'iframe', src:'live_4_result.html' },
+    { type:'img', src:'slide_16.png' },
+    { type:'img', src:'slide_17.png' },
+    { type:'img', src:'slide_18.png' },
+    { type:'img', src:'slide_19.png' },
+  ];
+
+  const canvas = document.getElementById('canvas');
+  const counter = document.getElementById('counter');
+  const progress = document.getElementById('progress');
+
+  const els = SLIDES.map((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'slide';
+    div.dataset.index = i;
+    canvas.appendChild(div);
+    return div;
+  });
+
+  let current = 0;
+
+  function render(i) {
+    const el = els[i];
+    const s = SLIDES[i];
+    if (el.querySelector('img,iframe')) return; // already rendered
+    if (s.type === 'img') {
+      const img = document.createElement('img');
+      img.src = s.src;
+      el.appendChild(img);
+    } else {
+      const iframe = document.createElement('iframe');
+      iframe.src = s.src;
+      el.appendChild(iframe);
+    }
+  }
+
+  function unrenderIframe(i) {
+    const s = SLIDES[i];
+    if (s.type !== 'iframe') return;
+    const el = els[i];
+    const iframe = el.querySelector('iframe');
+    if (iframe) iframe.remove(); // stop background animation/timers when off-screen
+  }
+
+  function show(i) {
+    i = Math.max(0, Math.min(SLIDES.length - 1, i));
+    if (i === current && els[current].classList.contains('active')) return;
+    unrenderIframe(current);
+    els[current].classList.remove('active');
+    current = i;
+    render(current);
+    els[current].classList.add('active');
+    counter.textContent = `${current + 1} / ${SLIDES.length}`;
+    progress.style.width = `${((current + 1) / SLIDES.length) * 100}%`;
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', () => show(current - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => show(current + 1));
+  // keep the download link from swallowing spacebar as "advance slide"
+  document.getElementById('pdfLink').addEventListener('click', (e) => e.stopPropagation());
+  document.getElementById('zoneLeft').addEventListener('click', () => show(current - 1));
+  document.getElementById('zoneRight').addEventListener('click', () => show(current + 1));
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { show(current + 1); e.preventDefault(); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { show(current - 1); e.preventDefault(); }
+    else if (e.key === 'Home') { show(0); }
+    else if (e.key === 'End') { show(SLIDES.length - 1); }
+  });
+
+  show(0);
+</script>
+</body>
+</html>

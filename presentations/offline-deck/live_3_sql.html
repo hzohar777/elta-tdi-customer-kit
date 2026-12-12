@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Live + Monitored — The SQL</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:5; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:4; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:4; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:5; font-weight:700; text-transform:uppercase; }
+  main{ position:fixed; top:100px; left:36px; right:36px; bottom:58px; z-index:3; display:flex; gap:26px; overflow:hidden; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:4; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  .col-sql{ flex:0 0 52%; display:flex; flex-direction:column; justify-content:center; gap:10px; }
+  .col-ann{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+  .sqlblock{ background:#f8fafb; border:1px solid var(--line); border-radius:12px; padding:11px 14px; }
+  .sqlblock .label{ font-size:9px; letter-spacing:1.3px; text-transform:uppercase; color:var(--dim); margin-bottom:6px; font-weight:700; }
+  .sqlblock pre{ margin:0; font-family:'SF Mono','Fira Code',Consolas,monospace; font-size:clamp(9.5px,1.05vw,11.5px); line-height:1.7; white-space:pre; color:var(--navy); }
+  .tok-kw{ color:var(--steel); font-weight:700; }
+  .tok-fn{ color:var(--orange); }
+  .tok-str{ color:#8a6d3b; }
+  .tok-cm{ color:#94a3b3; }
+  .badge{ display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%;
+    background:rgba(232,115,79,.18); color:var(--orange); font-size:9px; font-weight:800; margin-left:4px; vertical-align:2px; }
+  ol.annotations{ margin:0; padding:0; list-style:none; counter-reset:ann; }
+  ol.annotations li{ counter-increment:ann; position:relative; padding:8px 0 8px 32px; border-top:1px solid var(--line); font-size:clamp(11px,1.15vw,12.5px); color:var(--navy2); line-height:1.5; }
+  ol.annotations li:first-child{ border-top:none; }
+  ol.annotations li::before{ content:counter(ann); position:absolute; left:0; top:8px; width:18px; height:18px; border-radius:50%;
+    background:rgba(232,115,79,.18); color:var(--orange); font-size:9.5px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  ol.annotations code{ background:var(--panel); padding:1px 6px; border-radius:5px; font-size:0.94em; color:var(--navy); }
+</style>
+</head>
+<body>
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header><h1>Live + Monitored — How the SQL Solves It</h1></header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Live + Monitored · 3 / 4</div>
+
+<main>
+  <div class="col-sql">
+    <div class="sqlblock">
+      <div class="label">Turning the feed on / off</div>
+<pre><span class="tok-kw">SELECT</span> <span class="tok-fn">start_live_feed</span>()<span class="badge">1</span>;
+<span class="tok-kw">SELECT</span> <span class="tok-fn">stop_live_feed</span>()<span class="badge">1</span>;</pre>
+    </div>
+    <div class="sqlblock">
+      <div class="label">Watching what's running right now</div>
+<pre><span class="tok-kw">SELECT</span> pid, usename, state, query,
+       <span class="tok-fn">now</span>() - query_start <span class="tok-kw">AS</span> runtime
+<span class="tok-kw">FROM</span> pg_stat_activity<span class="badge">2</span>
+<span class="tok-kw">WHERE</span> state &lt;&gt; <span class="tok-str">'idle'</span>
+<span class="tok-kw">ORDER BY</span> runtime <span class="tok-kw">DESC</span>;</pre>
+    </div>
+    <div class="sqlblock">
+      <div class="label">Cutting off one misbehaving session</div>
+<pre><span class="tok-kw">SELECT</span> <span class="tok-fn">pg_cancel_backend</span>(12345)<span class="badge">3</span>;
+<span class="tok-cm">-- pid taken from the query above</span></pre>
+    </div>
+  </div>
+  <div class="col-ann">
+    <ol class="annotations">
+      <li><b>Start/stop as a single call.</b> Wrapping the feed's lifecycle in stored procedures makes "turn the live data on" one SQL statement — no separate script to remember to kill, no orphaned process left behind.</li>
+      <li><b><code>pg_stat_activity</code> is the cluster's live activity table.</b> Every connection, every running query and its runtime, visible in real time — the same view a DBA uses in production, not something built for this demo.</li>
+      <li><b>Cancel by PID, nothing else.</b> <code>pg_cancel_backend</code> targets exactly one session; the live feed and other analysts' queries keep running untouched.</li>
+    </ol>
+  </div>
+</main>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+</body>
+</html>

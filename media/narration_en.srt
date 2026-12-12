@@ -1,0 +1,159 @@
+1
+00:00:00,000 --> 00:00:14,000
+We start where the data actually lives: an S3 bucket called elta-tdi-demo. Four folders — tracks, cooperative reports, sensor sites and zones. That is the entire archive, sitting in Parquet files, partitioned by day.
+
+2
+00:00:13,600 --> 00:00:27,600
+Drilling into the zones folder, here is the file itself: part-zero-dot-parquet. No server, no database — just an object in object storage. This is exactly what a customer archive looks like before anyone touches it.
+
+3
+00:00:27,200 --> 00:00:42,600
+The object overview: the S3 URI, three point seven kilobytes, written on August twenty-third. At ELTA this becomes on-premises S3-compatible storage on vSAN — same architecture, same queries. And remember: these files never move for the rest of this demo.
+
+4
+00:00:42,200 --> 00:00:58,200
+Over to DBeaver. We are connected to the Greenplum coordinator, database tdi demo, inside the public schema. There is also an analyst connection and an OpenSearch connection from the wider lab, which we will not use right now.
+
+5
+00:00:57,800 --> 00:01:15,800
+The script on screen is stage one: four external tables over S3 — tracks, cooperative reports, sensor sites and zones. The two comments at the top of the file are two real obstacles we hit along the way, and both are already handled in this code.
+
+6
+00:01:15,400 --> 00:01:29,400
+First: the P X F s3-parquet profile does not recurse into partition-style prefixes like d t equals, so the LOCATION has to use an explicit glob — d t star, slash, star dot parquet. Without that, you simply see no files at all.
+
+7
+00:01:29,000 --> 00:01:43,400
+Second: track and report timestamps occasionally drift outside their own day boundary, so the partitioned tables need a DEFAULT partition to catch the strays. And notice there is no load command here at all. This is definition only.
+
+8
+00:01:43,000 --> 00:02:01,000
+Here is the full definition. External tracks carries every kinematic field — track id, sensor id, timestamp, latitude and longitude, altitude, speed, heading, radar cross-section, class code and confidence. Exactly what comes off a radar feed, and nothing is transformed yet.
+
+9
+00:02:00,600 --> 00:02:16,600
+The LOCATION points at P X F, with the s3-parquet profile and the elta s3 server that holds the connection details. These are read-only tables — a SQL window straight into S3, with no loading and no copying.
+
+10
+00:02:16,200 --> 00:02:38,200
+Now stage two, the native tables. Track points is distributed by track id and range-partitioned by day, from August first through the fifteenth, with a DEFAULT partition at the end for the strays. Coop points is append-only, column-oriented and zstd-compressed, so it takes less space and fewer reads.
+
+11
+00:02:37,800 --> 00:02:55,800
+And here is a decision worth noticing: zones and sensor sites are small, so they are DISTRIBUTED REPLICATED — a full copy on every segment. That is what lets each segment run a local join against its own index instead of shuffling rows across the network. In a moment you will see why that matters.
+
+12
+00:02:55,400 --> 00:03:18,700
+The materialize block loads from external into native, converting latitude and longitude into a geography point in S R I D four three two six on the way in. And immediately after: four GiST indexes on the geometry columns, plus ANALYZE, so the optimizer has real statistics to work with.
+
+13
+00:03:18,300 --> 00:03:32,300
+Running the load block. This is the only moment in the entire demo where data actually flows out of S3, through P X F, and into Greenplum — roughly two million track points and five hundred seventy-five thousand cooperative reports.
+
+14
+00:03:31,900 --> 00:03:44,900
+Every segment reads in parallel, and the conversion to geography happens inline during the load — S T Set S R I D over S T Make Point, straight into the geography column. No staging table, no intermediate copy.
+
+15
+00:03:44,500 --> 00:03:55,900
+From here on, every query runs against local tables that are partitioned and indexed. We never read the raw archive again — and we do not need to.
+
+16
+00:03:55,500 --> 00:04:07,500
+The four GiST indexes on the geometry columns, and ANALYZE across all four tables, finish in a little over three seconds. That is what turns spatial predicates into index-backed operations.
+
+17
+00:04:07,100 --> 00:04:21,100
+And then a one-time cluster fix you will not find in any tutorial: PostGIS keeps its S R I D lookup table, spatial ref sys, on the coordinator only — and the segments need it to interpret coordinates.
+
+18
+00:04:20,700 --> 00:04:30,600
+Without making that table replicated, geography functions like S T D Within fail with an error about a Q E slice. One command, fifty-seven milliseconds, once per cluster.
+
+19
+00:04:30,200 --> 00:04:44,200
+A moment to compare the two worlds. In the tree you can see the bronze, silver and gold schemas from the wider lab; we are working here in public. External first, then native.
+
+20
+00:04:43,800 --> 00:04:59,800
+Opening one day's external table — external coop for August first. Watch the timer at the bottom: seven point four seconds just to fetch two hundred rows, because every one of those requests travels all the way out to S3 and back.
+
+21
+00:04:59,400 --> 00:05:15,400
+Compare that with the native coop points table — two hundred thirty-three megabytes on disk, sitting next to live tracks and live feed pid, which we will get to at the end. Exactly the same data; it is just local and indexed now.
+
+22
+00:05:15,000 --> 00:05:30,400
+And the data itself: an M M S I style identifier, a timestamp, position, speed and course over ground, vessel type — tanker, fishing, cargo — and a geography column holding a point. Exactly what arrives from A I S style cooperative reporting.
+
+23
+00:05:30,000 --> 00:05:41,000
+A new script: Beat five, the range ring ranked by closest point of approach, and Beat six, correlation and the anti-join. Everything here is a read-only select.
+
+24
+00:05:40,600 --> 00:05:49,600
+Here I accidentally highlighted the header comment and executed it, which is where that syntax error comes from. Select the actual query, and run it again.
+
+25
+00:05:49,200 --> 00:06:01,300
+And the result: fifty tracks that came within twenty-five kilometres of the sensor, ranked by closest approach. The nearest one got to thirty-three metres, then forty-two, seventy-six, and a hundred and ten.
+
+26
+00:06:00,900 --> 00:06:12,900
+Before the heavy anti-join, a sanity check: for each track point, what is the nearest cooperative report — with no distance threshold and no time threshold at all.
+
+27
+00:06:12,500 --> 00:06:22,500
+A CROSS JOIN LATERAL with the PostGIS K N N operator and LIMIT one. Twenty rows, in five point seven seconds.
+
+28
+00:06:22,100 --> 00:06:30,800
+And the comment above it holds the heart of the whole story: G PORCA, the default optimizer, refuses to touch the index for this join shape, and plans a cross product instead.
+
+29
+00:06:30,400 --> 00:06:41,400
+So we set optimizer to off. It is session-scoped, so every time you reconnect you run it again. The legacy planner does use the index.
+
+30
+00:06:41,000 --> 00:06:52,000
+And before running anything expensive: EXPLAIN. Forty-four lines of plan, in forty-four milliseconds, without touching a single row of data.
+
+31
+00:06:51,600 --> 00:07:02,500
+What we are looking for is an Index Scan on coop points geog gix. If you see a sequential scan inside that loop, the index is not being used, and the query will never finish.
+
+32
+00:07:02,100 --> 00:07:16,100
+Now the core query: tracks where not a single point found a cooperative report within five hundred metres and a hundred and twenty seconds. These are the contacts nobody vouched for.
+
+33
+00:07:15,700 --> 00:07:31,700
+The NOT EXISTS sits at the top level — not inside an aggregate, and not written as NOT IN. That is precisely why the planner produces a Nested Loop Anti Join that walks the index, instead of scanning everything.
+
+34
+00:07:31,300 --> 00:07:44,100
+At this volume that is about a hundred and thirty seconds, versus a plan that simply never finishes. The next block summarises matched versus unmatched tracks, as two separate scalar subqueries, to keep each one on the fast path.
+
+35
+00:07:43,700 --> 00:07:57,700
+The final part: a live feed, monitoring, and control. Start live feed launches the live poller as a real background process on the coordinator, and returns the pid it was given — all from a single SQL call.
+
+36
+00:07:57,300 --> 00:08:11,300
+That pid is stored in the live feed pid table, so you can always tell whether the feed is running, and since when. There is no external script to remember to kill, and no orphaned process left behind between runs.
+
+37
+00:08:10,900 --> 00:08:26,900
+Checking the flow: count, max timestamp, and a staleness column — now, minus max. That is the number that tells you in one second whether the feed is fresh or stuck. Run it twice a few seconds apart; if the numbers climb, data is arriving.
+
+38
+00:08:26,500 --> 00:08:42,500
+Then the same zone-incursion query from Beat four, but this time across the live table and the historical table together, with UNION ALL. Identical logic, over both the past and the present, in one single query.
+
+39
+00:08:42,100 --> 00:08:58,100
+P G locks shows what is locked at this moment — Access Share Lock on the track points partitions, with the pid holding each one. This is the same view any D B A uses in production, not something built for a demo.
+
+40
+00:08:57,700 --> 00:09:15,900
+And to finish, the money moment: in another tab we run the heavy query without switching the optimizer off, so it falls into the pathological plan and runs forever. We find its pid and cancel it. Then stop live feed shuts the feed down with a SIGTERM, and nothing is left running.

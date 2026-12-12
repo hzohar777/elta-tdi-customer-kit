@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Correlation / Anti-Join — The Business Need</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:5; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:4; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:4; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:5; font-weight:700; text-transform:uppercase; }
+  main{ position:fixed; top:100px; left:36px; right:36px; bottom:58px; z-index:3; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:4; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  .lead{ font-size:clamp(13px,1.6vw,16px); color:var(--navy2); line-height:1.6; margin:6px 0 0; max-width:920px; }
+  .lead b{ color:var(--navy); }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:26px; }
+  .reason{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; font-size:clamp(12px,1.35vw,14px); color:var(--navy2); line-height:1.55; }
+  .reason b{ color:var(--navy); display:block; margin-bottom:5px; font-size:clamp(12.5px,1.4vw,14.5px); }
+  .reason .dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--orange); margin-right:8px; }
+</style>
+</head>
+<body>
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header><h1>Correlation / Anti-Join — The Business Need</h1></header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Correlation / Anti-Join · 1 / 4</div>
+
+<main>
+  <p class="lead">Sensors detect everything; cooperative systems (AIS for ships, ADS-B/IFF-style reporting for aircraft) only cover platforms willingly broadcasting who they are. <b>Correlating the two tells you which tracks are accounted for — and which aren't.</b> The unaccounted-for ones are exactly where analyst attention belongs.</p>
+  <div class="grid2">
+    <div class="reason"><b><span class="dot"></span>Non-cooperative contact detection</b>Surface tracks with no corresponding report — unknown or deliberately silent contacts.</div>
+    <div class="reason"><b><span class="dot"></span>Analyst workload reduction</b>Auto-clear tracks that already correlate, so attention goes only to what's unexplained.</div>
+    <div class="reason"><b><span class="dot"></span>Cooperative reporting validation</b>Confirm friendly assets expected to report are actually correlating with real tracks.</div>
+    <div class="reason"><b><span class="dot"></span>Domain awareness at scale</b>Do this across the entire archive instead of manually cross-checking logs.</div>
+  </div>
+</main>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+</body>
+</html>

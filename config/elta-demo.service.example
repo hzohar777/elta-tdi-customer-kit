@@ -1,0 +1,25 @@
+[Unit]
+Description=ELTA synthetic geospatial demo (single process)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elta-demo
+Group=elta-demo
+WorkingDirectory=/opt/elta-demo
+# This file contains KEY=value entries, NOT the shell template's export lines.
+EnvironmentFile=/etc/elta/demo.service.env
+ExecStart=/opt/elta-demo/.venv/bin/python /opt/elta-demo/app/elta_control_api.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Configure PGPASSFILE with a protected service-readable file under /etc/elta.
+# This is a lab Flask server, not a production web deployment.
+
+[Install]
+WantedBy=multi-user.target

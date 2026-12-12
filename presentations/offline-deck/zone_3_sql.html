@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Zone Incursion — The SQL</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:5; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:4; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:4; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:5; font-weight:700; text-transform:uppercase; }
+  main{ position:fixed; top:100px; left:36px; right:36px; bottom:58px; z-index:3; display:flex; gap:28px; overflow:hidden; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:4; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  .col-sql{ flex:0 0 46%; display:flex; flex-direction:column; justify-content:center; }
+  .col-ann{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+  .sqlblock{ background:#f8fafb; border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  .sqlblock pre{ margin:0; font-family:'SF Mono','Fira Code',Consolas,monospace; font-size:clamp(11px,1.3vw,13.5px); line-height:1.95; white-space:pre; color:var(--navy); }
+  .tok-kw{ color:var(--steel); font-weight:700; }
+  .tok-fn{ color:var(--orange); }
+  .badge{ display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%;
+    background:rgba(232,115,79,.18); color:var(--orange); font-size:9.5px; font-weight:800; margin-left:5px; vertical-align:2px; }
+  ol.annotations{ margin:0; padding:0; list-style:none; counter-reset:ann; }
+  ol.annotations li{ counter-increment:ann; position:relative; padding:7px 0 7px 34px; border-top:1px solid var(--line); font-size:clamp(11.5px,1.25vw,13px); color:var(--navy2); line-height:1.5; }
+  ol.annotations li:first-child{ border-top:none; }
+  ol.annotations li::before{ content:counter(ann); position:absolute; left:0; top:7px; width:19px; height:19px; border-radius:50%;
+    background:rgba(232,115,79,.18); color:var(--orange); font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  ol.annotations code{ background:var(--panel); padding:1px 6px; border-radius:5px; font-size:0.94em; color:var(--navy); }
+</style>
+</head>
+<body>
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header><h1>Zone Incursion — How the SQL Solves It</h1></header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Zone Incursion · 3 / 4</div>
+
+<main>
+  <div class="col-sql">
+    <div class="sqlblock">
+<pre><span class="tok-kw">SELECT</span> z.zone_id, z.name, <span class="tok-fn">count</span>(*) <span class="tok-kw">AS</span> incursions<span class="badge">4</span>
+<span class="tok-kw">FROM</span> track_points t
+<span class="tok-kw">JOIN</span> zones z <span class="tok-kw">ON</span> <span class="tok-fn">ST_Intersects</span>(t.geog<span class="badge">1</span>::geometry<span class="badge">2</span>, z.geom)<span class="badge">3</span>
+<span class="tok-kw">GROUP BY</span> z.zone_id, z.name<span class="badge">4</span>
+<span class="tok-kw">ORDER BY</span> z.zone_id<span class="badge">5</span></pre>
+    </div>
+  </div>
+  <div class="col-ann">
+    <ol class="annotations">
+      <li><b>Every position, every zone.</b> <code>track_points</code> holds ~2M rows across 14 days; <code>zones</code> holds 3 polygons — one pass considers them all.</li>
+      <li><b>The type cast.</b> Points are <code>geography</code> (curved-earth); zones are <code>geometry</code> (flat). Casting aligns both for the index-backed test.</li>
+      <li><b>The containment test.</b> <code>ST_Intersects</code> sitting in the <code>JOIN ON</code> clause is itself the "point fell inside this zone" check.</li>
+      <li><b>Roll it up.</b> <code>GROUP BY</code> + <code>count(*)</code> turns one row per hit into a single incursion total per zone.</li>
+      <li><b>Stable order.</b> <code>ORDER BY zone_id</code> keeps results presented consistently.</li>
+    </ol>
+  </div>
+</main>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+</body>
+</html>

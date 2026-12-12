@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Live + Monitored — What You Actually See</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c; --bad:#b5583f;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:5; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:4; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:4; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:5; font-weight:700; text-transform:uppercase; }
+  main{ position:fixed; top:100px; left:36px; right:36px; bottom:58px; z-index:3; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:4; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  .lead{ font-size:clamp(11.5px,1.35vw,14px); color:var(--navy2); line-height:1.55; margin:0 0 12px; max-width:78%; }
+  .lead code{ background:var(--panel); padding:1px 6px; border-radius:5px; font-size:0.92em; }
+  table.activity{ width:100%; border-collapse:collapse; font-size:clamp(9.5px,1.05vw,11.5px);
+    font-family:'SF Mono','Fira Code',Consolas,monospace; background:#f8fafb; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  table.activity th{ text-align:left; color:var(--dim); font-weight:700; font-size:9px; letter-spacing:.4px; text-transform:uppercase;
+    padding:7px 10px; border-bottom:1px solid var(--line); background:#eef2f5; font-family:'Segoe UI',Arial,sans-serif; }
+  table.activity td{ padding:7px 10px; border-bottom:1px solid var(--line); color:var(--navy2); }
+  table.activity tr:last-child td{ border-bottom:none; }
+  table.activity tr.flag td{ color:var(--bad); background:rgba(181,88,63,.06); font-weight:700; }
+  table.activity .pid{ color:var(--steel); font-weight:700; }
+  .note{ margin-top:12px; padding:10px 13px; border-radius:10px; background:rgba(79,127,150,.07); border:1px solid rgba(79,127,150,.28);
+    font-size:clamp(10.5px,1.1vw,12px); color:var(--navy2); line-height:1.5; }
+  .note code{ background:transparent; padding:0; font-weight:700; }
+  .perf-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  .perf-card{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center; }
+  .perf-card .n{ font-size:clamp(13px,1.6vw,17px); font-weight:800; color:var(--orange); }
+  .perf-card .l{ font-size:9px; color:var(--dim); margin-top:3px; letter-spacing:.2px; text-transform:uppercase; line-height:1.3; }
+</style>
+</head>
+<body>
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header><h1>Live + Monitored — What You Actually See</h1></header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Live + Monitored · 4 / 4</div>
+
+<main>
+  <p class="lead">Live, this looks like a monitoring dashboard rather than a query result — <code>pg_stat_activity</code> while the feed is running and a deliberately-fired long query is about to be cancelled:</p>
+  <table class="activity">
+    <tr><th>PID</th><th>User</th><th>State</th><th>Query</th><th>Runtime</th></tr>
+    <tr><td class="pid">18422</td><td>gpadmin</td><td>active</td><td>INSERT INTO live_tracks ...</td><td>00:00:01</td></tr>
+    <tr><td class="pid">18430</td><td>gpadmin</td><td>active</td><td>SELECT ... FROM track_points WHERE ...</td><td>00:00:03</td></tr>
+    <tr class="flag"><td class="pid">18447</td><td>gpadmin</td><td>active</td><td>-- runaway analytical query</td><td>00:04:52</td></tr>
+    <tr><td class="pid">18451</td><td>gpadmin</td><td>idle in transaction</td><td>&lt;none&gt;</td><td>00:00:00</td></tr>
+  </table>
+  <div class="note">
+    After <code>SELECT pg_cancel_backend(18447);</code> that row disappears from <code>pg_stat_activity</code> on its own — the feed (18422) and every other session keep running without interruption.
+  </div>
+  <div class="perf-grid">
+    <div class="perf-card"><div class="n">Seconds</div><div class="l">feed-to-queryable latency</div></div>
+    <div class="perf-card"><div class="n">1 call</div><div class="l">to start or stop the feed</div></div>
+    <div class="perf-card"><div class="n">0 impact</div><div class="l">on other sessions when killing one</div></div>
+  </div>
+</main>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+</body>
+</html>

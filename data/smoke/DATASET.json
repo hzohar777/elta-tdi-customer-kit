@@ -1,0 +1,17 @@
+{
+  "provenance": "reconstructed synthetic data; not exported from lab",
+  "scale": "smoke",
+  "distinct_tracks": 200,
+  "objects": 30,
+  "rows": {
+    "tracks": 8000,
+    "coop_reports": 2300,
+    "sensor_sites": 4,
+    "zones": 3
+  },
+  "time_range": [
+    "2026-08-01",
+    "2026-08-14"
+  ],
+  "warning": "Correlation results and timings are not the original lab results"
+}

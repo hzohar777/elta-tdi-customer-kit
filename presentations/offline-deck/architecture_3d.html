@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ELTA TDI — Data Pipeline Story</title>
+<style>
+  :root{
+    --navy:#1c2b45; --navy2:#2a3b57; --orange:#e8734f; --steel:#4f7f96;
+    --bg:#ffffff; --panel:#f6f8fa; --line:#e2e7ec; --dim:#5b6b7c;
+    --s3:#e8734f; --pxf:#4f7f96; --gp:#1c2b45; --qry:#3f7d6a;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--navy); font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif; }
+
+  /* slide chrome, identical to the rest of the deck */
+  .brandmark{ position:fixed; top:24px; left:36px; z-index:6; }
+  header{ position:fixed; top:20px; left:104px; right:190px; z-index:6; }
+  header h1{ margin:0; font-size:clamp(18px,2.3vw,27px); font-weight:700; color:var(--navy); }
+  header p{ margin:4px 0 0; font-size:clamp(9.5px,1.05vw,11.5px); color:var(--dim); letter-spacing:.2px; }
+  .rule{ position:fixed; top:78px; left:36px; right:36px; height:2px; background:var(--steel); opacity:.55; z-index:6; }
+  .stepper{ position:fixed; top:28px; right:36px; font-size:10.5px; color:var(--dim); letter-spacing:.4px; z-index:6; font-weight:700; text-transform:uppercase; }
+  .corner-tri{ position:fixed; right:0; bottom:0; z-index:1; pointer-events:none; }
+  footer{ position:fixed; left:36px; bottom:16px; right:36px; z-index:6; display:flex; justify-content:space-between; align-items:flex-end; }
+  .terasky-logo{ font-size:14px; font-weight:800; letter-spacing:.3px; }
+  .terasky-logo .t1{ color:var(--orange); } .terasky-logo .t2{ color:var(--navy); }
+  .copy{ font-size:9.5px; color:rgba(255,255,255,.72); }
+
+  #stage-wrap{ position:fixed; top:92px; left:0; right:0; bottom:150px; z-index:3; perspective:1700px;
+    display:flex; align-items:center; justify-content:center; }
+  #scene{ position:relative; transform-style:preserve-3d; animation:drift 44s ease-in-out infinite; }
+  @keyframes drift{
+    0%,100%{ transform:translateX(-360px) rotateX(19deg) rotateY(-8deg); }
+    50%{ transform:translateX(-360px) rotateX(19deg) rotateY(8deg); }
+  }
+
+  .floor{
+    position:absolute; left:-520px; top:120px; width:1040px; height:1040px;
+    transform:rotateX(90deg);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(28,43,69,.13) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(28,43,69,.13) 0 1px, transparent 1px 42px);
+    -webkit-mask-image:radial-gradient(circle at 50% 40%, #000 0%, transparent 68%);
+    mask-image:radial-gradient(circle at 50% 40%, #000 0%, transparent 68%);
+  }
+
+  .platform{ position:absolute; left:50%; top:50%; transform-style:preserve-3d; transition:opacity .8s ease; }
+  .p-inner{ position:relative; transform:translate(0,-50%); display:flex; align-items:center; gap:14px; transform-style:preserve-3d; }
+
+  .badge{
+    width:28px; height:28px; border-radius:50%; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12.5px; font-weight:800;
+    background:currentColor; box-shadow:0 3px 10px -2px rgba(28,43,69,.45);
+    transition:transform .8s ease, box-shadow .8s ease;
+  }
+  .badge span{ color:#fff; }
+
+  .p-text{ display:flex; flex-direction:column; align-items:flex-start; margin-right:4px; }
+  .p-label{ font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; font-weight:800; white-space:nowrap; }
+
+  .row{ display:flex; gap:11px; transform-style:preserve-3d; }
+
+  .node{
+    position:relative; width:116px; padding:10px 10px 9px; border-radius:11px;
+    background:#fff; border:1px solid var(--line); border-top:2.5px solid currentColor;
+    box-shadow:0 6px 16px -10px rgba(28,43,69,.35);
+    transition:opacity .5s ease, transform .6s ease, box-shadow .6s ease, border-color .6s ease;
+  }
+  .node .icon{ font-size:15px; display:block; margin-bottom:3px; }
+  .node h4{ margin:0 0 2px; font-size:11px; color:var(--navy); }
+  .node p{ margin:0; font-size:9.5px; color:var(--dim); line-height:1.35; max-height:0; opacity:0; overflow:hidden; transition:max-height .5s ease, opacity .5s ease, margin .5s ease; }
+  .node .stat{ margin-top:5px; font-size:9px; font-weight:800; padding:2px 7px; border-radius:20px; display:inline-block; opacity:0;
+    transition:opacity .5s ease; letter-spacing:.2px; }
+
+  .s3{ color:var(--s3); } .pxf{ color:var(--pxf); } .gp{ color:var(--gp); } .qry{ color:var(--qry); }
+  .s3 .stat{ background:rgba(232,115,79,.14); color:#b5583f; }
+  .pxf .stat{ background:rgba(79,127,150,.14); color:#3c6478; }
+  .gp .stat{ background:rgba(28,43,69,.10); color:var(--navy); }
+  .qry .stat{ background:rgba(63,125,106,.14); color:#2f6252; }
+  .pxf .node{ border-top-style:dashed; }
+
+  /* spotlight state */
+  .platform.dim{ opacity:.5; }
+  .platform.active .badge{ transform:scale(1.14); box-shadow:0 6px 18px -4px currentColor; }
+  .platform.active .node{ box-shadow:0 14px 28px -14px rgba(28,43,69,.55); border-color:rgba(28,43,69,.18); }
+  .platform.active .node p{ max-height:60px; opacity:1; margin-top:4px; }
+  .platform.active .node .stat{ opacity:1; }
+
+  #caption-wrap{ position:fixed; left:50%; bottom:52px; transform:translateX(-50%); width:min(760px, 84vw); z-index:5; text-align:center; }
+  #caption{ background:#fff; border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:12px;
+    padding:12px 20px; box-shadow:0 14px 34px -18px rgba(28,43,69,.45); }
+  #caption .cap-title{ font-size:12px; font-weight:800; margin-bottom:4px; display:flex; align-items:center; justify-content:center; gap:8px;
+    letter-spacing:.4px; text-transform:uppercase; transition:color .5s ease; }
+  #caption .cap-num{ width:19px; height:19px; border-radius:50%; background:currentColor; display:inline-flex;
+    align-items:center; justify-content:center; font-size:10px; }
+  #caption .cap-num b{ color:#fff; font-weight:800; }
+  #caption .cap-text{ font-size:clamp(11px,1.15vw,12.5px); color:var(--navy2); line-height:1.5; min-height:36px; }
+
+  #dots{ display:flex; justify-content:center; gap:7px; margin-top:9px; }
+  #dots span{ width:7px; height:7px; border-radius:50%; background:rgba(28,43,69,.18); transition:background .4s ease, transform .4s ease; }
+  #dots span.on{ background:var(--orange); transform:scale(1.35); }
+</style>
+</head>
+<body>
+
+<div class="brandmark"><svg width="44" height="40" viewBox="0 0 50 46"><polygon points="25,2 47,44 33,44 25,26 17,44 3,44" fill="#e8734f"/></svg></div>
+<header>
+  <h1>TDI Data Pipeline — From Cold Storage to Live Insight</h1>
+  <p>AWS S3 → PXF federated read → Greenplum + PostGIS (MPP) → spatio-temporal query beats</p>
+</header>
+<div class="rule"></div>
+<div class="stepper">Deep Dive · Pipeline Architecture</div>
+
+<div id="stage-wrap">
+  <div id="scene">
+    <div class="floor"></div>
+  </div>
+</div>
+
+<div id="caption-wrap">
+  <div id="caption">
+    <div class="cap-title"><span class="cap-num"><b>1</b></span><span class="cap-label">S3 · Object Storage</span></div>
+    <div class="cap-text"></div>
+  </div>
+  <div id="dots"></div>
+</div>
+
+<svg class="corner-tri" width="340" height="200" viewBox="0 0 340 200">
+  <polygon points="340,10 340,200 90,200" fill="#1c2b45" opacity="0.92"/>
+  <polygon points="340,50 340,200 170,200" fill="#b5583f" opacity="0.9"/>
+  <polygon points="340,10 340,120 230,10" fill="#f3b08a" opacity="0.95"/>
+</svg>
+
+<footer>
+  <div class="terasky-logo"><span class="t1">TERA</span><span class="t2">SKY</span></div>
+  <div class="copy">© 2026 TeraSky Ltd. — Deep Dive</div>
+</footer>
+
+<script>
+const STAGES = [
+  { cls:'s3', color:'#e8734f', title:'S3 · Object Storage', y:170, z:60,
+    story:'It all starts in cold storage. Every day, raw sensor tracks and cooperative reports land in AWS S3 as Parquet files — cheap, durable, and completely inert until someone asks a question.',
+    nodes:[
+      {ic:'📦', title:'tracks/', desc:'Kinematic sensor tracks, 14 daily partitions', stat:'14 files · ~2M rows'},
+      {ic:'📦', title:'coop_reports/', desc:'Cooperative / friendly position reports', stat:'14 files · ~575K rows'},
+      {ic:'📦', title:'sensor_sites/', desc:'Static sensor placement metadata', stat:'1 file'},
+      {ic:'📦', title:'zones/', desc:'Restricted / monitored geofence polygons', stat:'1 file'},
+    ]},
+  { cls:'pxf', color:'#4f7f96', title:'PXF · External Tables', y:57, z:-10,
+    story:'PXF opens a live SQL window straight into S3. Nothing is copied yet — Greenplum can already see and query the files, but every scan re-reads the entire archive.',
+    nodes:[
+      {ic:'🔗', title:'ext_tracks', desc:'Pointer over tracks/ parquet', stat:'metadata only'},
+      {ic:'🔗', title:'ext_coop_reports', desc:'Pointer over coop_reports/ parquet', stat:'metadata only'},
+      {ic:'🔗', title:'ext_sensor_sites', desc:'Pointer over sensor_sites/ parquet', stat:'metadata only'},
+      {ic:'🔗', title:'ext_zones', desc:'Pointer over zones/ parquet', stat:'metadata only'},
+    ]},
+  { cls:'gp', color:'#1c2b45', title:'Greenplum + PostGIS', y:-56, z:-80,
+    story:'Materializing the data makes it real: physically stored, spatially indexed with GiST, and distributed across every segment in the cluster for parallel, sub-second access.',
+    nodes:[
+      {ic:'🗄️', title:'track_points', desc:'Partitioned by day + DEFAULT partition', stat:'~2M rows'},
+      {ic:'🗄️', title:'coop_points', desc:'DISTRIBUTED REPLICATED for index joins', stat:'~575K rows'},
+      {ic:'🗄️', title:'zones', desc:'REPLICATED polygons', stat:'3 zones'},
+      {ic:'🗄️', title:'sensor_sites', desc:'REPLICATED sensor locations', stat:'static'},
+      {ic:'🛰️', title:'live_tracks', desc:'Continuously updated by live_poller.py', stat:'streaming'},
+    ]},
+  { cls:'qry', color:'#3f7d6a', title:'Query Beats', y:-169, z:-150,
+    story:'Now the platform answers the questions that matter — zone incursions, closest points of approach, correlation across sensors, and a live feed, all in real time.',
+    nodes:[
+      {ic:'🚧', title:'Zone Incursion', desc:'Which tracks entered a restricted zone?', stat:'~1s'},
+      {ic:'🎯', title:'Range Ring / CPA', desc:'Closest point of approach to a sensor', stat:'<1s'},
+      {ic:'🔍', title:'Correlation', desc:'Unmatched tracks vs. cooperative reports', stat:'~2 min · 50K tracks'},
+      {ic:'📡', title:'Live + Monitored', desc:'Real-time feed with session monitoring & kill', stat:'live'},
+    ]},
+];
+
+const scene = document.getElementById('scene');
+const platformEls = [];
+
+STAGES.forEach((stage, idx) => {
+  const platform = document.createElement('div');
+  platform.className = 'platform';
+  platform.style.transform = `translate3d(0px, ${stage.y}px, ${stage.z}px)`;
+
+  const inner = document.createElement('div');
+  inner.className = 'p-inner';
+
+  const badge = document.createElement('div');
+  badge.className = 'badge';
+  badge.style.color = stage.color;
+  badge.innerHTML = `<span>${idx + 1}</span>`;
+  inner.appendChild(badge);
+
+  const textCol = document.createElement('div');
+  textCol.className = 'p-text';
+  textCol.innerHTML = `<span class="p-label" style="color:${stage.color}">${stage.title}</span>`;
+  inner.appendChild(textCol);
+
+  const row = document.createElement('div');
+  row.className = 'row';
+  stage.nodes.forEach(node => {
+    const card = document.createElement('div');
+    card.className = `node ${stage.cls}`;
+    card.innerHTML = `
+      <span class="icon">${node.ic}</span>
+      <h4>${node.title}</h4>
+      <p>${node.desc}</p>
+      <span class="stat">${node.stat}</span>`;
+    row.appendChild(card);
+  });
+  inner.appendChild(row);
+  platform.appendChild(inner);
+  scene.appendChild(platform);
+  platformEls.push(platform);
+});
+
+// ---------- Spotlight storytelling cycle ----------
+const capLabel = document.querySelector('.cap-label');
+const capNum = document.querySelector('.cap-num');
+const capText = document.querySelector('.cap-text');
+const captionBox = document.getElementById('caption');
+const dotsWrap = document.getElementById('dots');
+STAGES.forEach((_, i) => {
+  const d = document.createElement('span');
+  if(i===0) d.className = 'on';
+  dotsWrap.appendChild(d);
+});
+const dots = Array.from(dotsWrap.children);
+
+let active = -1;
+function setActive(idx){
+  active = idx;
+  platformEls.forEach((p, i) => {
+    p.classList.toggle('active', i === idx);
+    p.classList.toggle('dim', i !== idx);
+  });
+  dots.forEach((d,i) => d.classList.toggle('on', i === idx));
+  const stage = STAGES[idx];
+  captionBox.style.borderLeftColor = stage.color;
+  capLabel.style.color = stage.color;
+  capNum.style.color = stage.color;
+  capNum.innerHTML = `<b>${idx + 1}</b>`;
+  capLabel.textContent = stage.title;
+  capText.style.opacity = 0;
+  setTimeout(() => { capText.textContent = stage.story; capText.style.transition='opacity .4s ease'; capText.style.opacity = 1; }, 250);
+}
+setActive(0);
+setInterval(() => setActive((active + 1) % STAGES.length), 5200);
+</script>
+</body>
+</html>
