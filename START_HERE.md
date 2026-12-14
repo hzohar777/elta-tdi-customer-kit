@@ -1,29 +1,25 @@
-# ELTA TDI — Customer Installation & Demo Kit
-Prepared 12 December 2026. **Geospatial ELTA demo**, not the World Cup streaming demo.
-## Start with these documents
-1. `docs/00_READINESS_AND_GAPS.md` — what is included, what is reconstructed, and what must be supplied before travel.
-2. `docs/01_CUSTOMER_WORKSHEET.md` — customer infrastructure, network, certificates and approvals.
-3. `docs/02_INSTALLATION.md` — ordered platform/application installation procedure.
-4. `docs/03_DEMO_RUNBOOK.md` — presenter steps and acceptance criteria.
-5. `docs/04_OPERATIONS_SECURITY.md` — security, troubleshooting, shutdown and rollback.
-6. `docs/05_PROVENANCE.md` and `docs/VALIDATION.md` — sources and actual validation results.
-## What is in the folder
-- `app/`: recovered and adapted Flask API, browser dashboard, reconstructed live writer.
-- `data/smoke/`: ready-made small Parquet dataset, 8,000 track points / 2,300 cooperative reports.
-- `data/presentation/`: ready-made larger dataset, 2,000,000 track points / 575,000 cooperative reports / 50,000 distinct tracks.
-- `scripts/`: setup, read-only preflight, data generation, explicit upload and offline staging.
-- `sql/`: reconstructed live-table bootstrap and read-only acceptance queries.
-- `config/`: customer environment, PXF S3-compatible and optional Linux service templates.
-- `presentations/`: editable ELTA PowerPoint, PDF and complete interactive offline HTML deck.
-- `media/`: English/Hebrew videos and original narration/subtitles.
-- `offline/wheels/`: staged third-party Python wheels for Linux x86-64 CPython 3.11, not an OS/Python installer.
-- `MANIFEST.json`, `SHA256SUMS`: file inventory and integrity checks.
+# ELTA TDI — offline installation and handover
+Updated 14 December 2026. Default mode is **local CSV → Greenplum/PostGIS**, not S3/PXF and not the unrelated World Cup demo.
+## Read in order
+1. `docs/06_AIRGAP_HE.md` — Hebrew disconnected-installation guide, including installed/missing platform scenarios.
+2. `docs/00_READINESS_AND_GAPS.md` and `docs/01_CUSTOMER_WORKSHEET.md` — platform/media readiness.
+3. `docs/02_INSTALLATION.md` — English installation procedure.
+4. `docs/03_DEMO_RUNBOOK.md` and `docs/04_OPERATIONS_SECURITY.md` — presenting, acceptance and rollback.
+5. `docs/VALIDATION.md` — what was actually tested and what was not.
+## Repository contents
+- `app/`: API, dashboard and synthetic live writer; default `ELTA_SOURCE_MODE=local`.
+- `data/csv/smoke/` and `data/csv/presentation/`: 30 ready-made local CSV/gzip files per dataset, schemas/checksums in each manifest.
+- `scripts/generate_csv.py`, `scripts/verify_csv.py`: standard-library-only source generation/validation.
+- `scripts/load_local.py`: plan by default; explicit confirmed apply loads local data without cloud services.
+- `offline/wheels/`: Linux x86-64 CPython 3.11 app packages; install with `scripts/setup.sh --offline` only.
+- `offline/PLATFORM_MEDIA_REQUIRED.json`: explicit missing platform/OS/tool installer inventory.
+- `presentations/` and `media/`: existing editable/offline decks, PDF and English/Hebrew recordings.
+- Original Parquet/S3 tooling remains an optional alternative, not a local-path dependency.
 ## Important boundaries
-This is an **installation/handover bundle, not a tested customer appliance**. Licensed Greenplum, PXF and PostGIS packages, OS packages, target Python, AWS CLI, customer secrets and certificates must be supplied separately. No licensed controller OVA is included.
-The original database was unreachable during packaging. The application was recovered, but original data and live-feed functions could not be exported. Replacement datasets and live-feed code are explicitly reconstructed. Do not present their query results or timings as the original lab measurements.
-Writes, table recreation and query cancellation are disabled by default. Use only a dedicated `elta_demo` database with a dedicated non-admin object owner. Never target a production/shared database.
-## Presentation-only option (no database required)
-Open `presentations/offline-deck/index.html` in Chrome, or run a local static server from that directory using `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Videos and PowerPoint also work independently of the live environment. Content describes the recorded lab; it is not proof of customer deployment.
-## תקציר בעברית
-זו ערכת התקנה והעברת ידע לדמו הגיאו־מרחבי של ELTA: קוד, קובצי Parquet סינתטיים, הוראות, תבניות הגדרה, מצגת אופליין, PowerPoint, PDF וסרטונים בעברית ובאנגלית.
-לפני הגעה ללקוח יש להשלים את מסמך המוכנות, פרטי התשתית, חבילות הרישוי והתעודות. סביבת הלקוח טרם נבדקה. הנתונים ומנגנון ה־Live שוחזרו לצורך הערכה ואינם ייצוא מהמעבדה המקורית. פעולות מחיקה וטעינה חסומות כברירת מחדל.
+Greenplum and PostGIS must already exist or be installed by the customer/platform team from preapproved offline vendor media. No installer/license/OS/Python image is fabricated or included. If already installed, do not reinstall them.
+The app streams local files using COPY FROM STDIN; no manual file distribution to Segments. It requires internal database connectivity, not internet. Mutations are disabled by default and restricted to an isolated demo database.
+Historical data/live-feed artifacts could not be exported; the source datasets and writer are reconstructed synthetic replacements. Recorded results/timings are not ELTA measurements.
+## Presentation only
+Open `presentations/offline-deck/index.html` in an approved browser, or serve that directory on loopback with the already installed Python using `python3 -m http.server 8000 --bind 127.0.0.1`. PowerPoint/PDF/videos need no database. The live control dashboard must instead be served by the API.
+## העיקר בעברית
+מעבירים את כל תוכן הריפו פנימה בתהליך מאושר. מתקינים את חבילות היישום מקומית בלבד, ובוחרים קובצי CSV מוכנים. אין צורך באמזון, S3 או PXF. אם Greenplum/PostGIS חסרים, יש להכין מראש את חבילות הספק התואמות; אם מותקנים, רק לבדוק ולא להתקין מחדש. המדריך העברי מסביר את שלושת המצבים.

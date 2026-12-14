@@ -1,33 +1,26 @@
-# Presenter runbook and acceptance
-## Story
-Synthetic sensor detections and cooperative position reports arrive as Parquet in S3-compatible storage. PXF exposes 30 objects without materializing them; Greenplum then materializes, distributes and spatially indexes them. PostGIS answers zone-incursion, range/closest-point and spatio-temporal correlation questions. A separately reconstructed synthetic writer demonstrates live ingestion and monitoring.
-## Before the meeting
-Verify transfer integrity, customer readiness and installed platform. Keep the PPTX/PDF, offline HTML deck and videos available as a fallback. Know which dataset is loaded; do not show recorded timings as measurements from ELTA. Use a dedicated database and have the DBA present for the first run.
-## Live order
-1. Open the dashboard through its local/tunneled API origin.
-2. Confirm the intended isolated target with the operator. Writes/recreation must be explicitly enabled; monitoring control can stay disabled.
-3. Optional Initialize/Reset: **destructive**, drops four native and thirty external tables, truncates live data and stops the writer. Use only on the dedicated demo database. Wait for its background job to finish.
-4. Stage 1 — Create/Refresh External Tables: reads all 30 objects via PXF. Every item must finish successfully. Zero row counts are not assumed failures, but supplied datasets should have nonempty daily files.
-5. Stage 2 — Materialize: drops/recreates and loads four native tables, then builds spatial indexes and analyzes. Wait for success before queries. Track data is distributed by ID and partitioned daily; cooperative/reference data is replicated.
-6. Zone Incursion: explain point/polygon intersection; inspect results rather than promising specific counts.
-7. Range Ring/CPA: select SNS-01 through SNS-04; show nearest tracks within 25 km.
-8. Correlation: explain match conditions, distance ≤500 m and time difference ≤120 seconds. It runs in a background job. The API sets optimizer off for this query and a 10-minute statement timeout. Do not start another stage until completion.
-9. Live Feed: Start, observe row count/latest timestamp increase, then Stop. This kit generates 20 synthetic observations about every 2 seconds locally and retains 15 minutes. It is not an S3 event-stream reproduction.
-10. Monitoring: lists only active queries belonging to this demo owner/application/database. If separately approved, enable monitor control and demonstrate a query cancellation. Never cancel arbitrary production sessions.
-11. Stop the feed, return write flags to `no` and restart/stop the API.
-## Acceptance evidence
-- Integrity checks pass; preflight has no unresolved issues.
-- PXF sees exactly 30 objects, correct layout/schema and successful reads from all participating hosts.
-- Small dataset: track_points 8,000; coop_points 2,300; distinct tracks 200; zones 3; sensors 4.
-- Larger dataset: track_points 2,000,000; coop_points 575,000; distinct tracks 50,000; zones 3; sensors 4.
-- Run `sql/02_acceptance.sql` with the dedicated owner. Confirm no invalid coordinates/geometries and expected GiST index definitions. Index catalog counts may vary by partition implementation.
-- Zone/range requests return successful structured results. Correlation returns `matched_tracks + unmatched_tracks = total_tracks`; do not assume exactly half unmatched because spatial paths can overlap.
-- Live count/latest timestamp advances while active and stops advancing after Stop. Existing rows remain until reset or the next retention sweep.
-- Disabled mutation headers/flags yield HTTP 403; concurrent background stages yield HTTP 409; monitoring cannot cancel outside the demo owner/database/app scope.
-- Record actual timings and hardware; no original-lab performance commitment.
-## API quick reference
-GET `/api/health`, `/api/inventory`, `/api/status`, `/api/job/<id>`, `/api/live/status`, `/api/monitor/activity`.
-POST `/api/step/reset`, `/api/step/create_external`, `/api/step/materialize`, `/api/step/zone_incursion`, `/api/step/range_ring`, `/api/step/correlation`, `/api/live/start`, `/api/live/stop`.
-Restricted POST `/api/monitor/fire_runaway`, `/api/monitor/kill/<pid>`.
-All POST calls require `X-ELTA-Demo: approved` plus enabled server flags. This header is a browser-safety acknowledgement, **not authentication**. The dashboard adds it automatically.
-Background stages return `job_id`; poll `/api/job/<id>` until `state` is `done` or `error`. Do not treat HTTP 200 on job submission as successful loading.
+# Presenter runbook and acceptance — local mode
+## Accurate story
+Local fictitious CSV files are streamed into Greenplum source tables using COPY FROM STDIN, then materialized into spatial analytical tables. This demonstrates ingestion, MPP analytics, PostGIS queries and a separate synthetic live writer. It does NOT demonstrate PXF/S3 federation. Recordings/decks describe the historical S3 lab, not current target evidence.
+## Run order
+1. Verify platform/media, target role/database, integrity checks, preflight and selected dataset; keep the offline deck/videos as fallback.
+2. Explicitly enable write/recreation flags after DBA approval. Use one API process, no concurrent CLI loaders.
+3. Optional Reset is destructive: stops writer, truncates live data, drops four analytical tables and the 30 active-mode source objects. Wait for done.
+4. Stage 1: **Load Local Source Files**. All 30 CSV files must load successfully. These are real src_* tables; no external objects are read.
+5. Stage 2: materialize into track_points / coop_points / zones / sensor_sites, enrich spatial types, create GiST indexes and analyze. Local track storage is heap with daily partitions. Wait for done.
+6. Zone incursion: inspect point/polygon intersections. Range/CPA: choose SNS-01..04, nearest tracks within 25 km. Correlation: ≤500 m and ≤120 seconds, background job with optimizer off and 10-minute query timeout. Do not promise recorded timings or exactly half unmatched.
+7. Optional Live: 20 locally generated synthetic observations approximately every 2 seconds, 15-minute retention. Bootstrap live_tracks first; Start/Stop is not S3 polling.
+8. Monitoring shows this owner/database/application only. Load-generation/cancellation controls remain disabled unless explicitly approved. Never cancel unrelated sessions.
+9. Stop feed and API or restore flags=no. Retain sanitized evidence.
+## Acceptance
+For an optional psql-only query walkthrough after loading, use `sql/03_demo_queries.sql`. It is read-only, uses no external sources and should be run on smoke data first.
+- All source hashes/headers and deep CSV checks pass. Stage 1 completes all 30 ordinary local source tables.
+- Smoke: 8,000 track observations / 2,300 cooperative reports / 200 distinct tracks / 4 sensors / 3 zones.
+- Presentation: 2,000,000 / 575,000 / 50,000 / 4 / 3.
+- sql/02_acceptance.sql: expected counts, no invalid coordinates/geometries, spatial indexes present. Catalog index totals vary by partition implementation.
+- Zone/range return structured results; correlation matched+unmatched equals total. Timings/hardware are recorded from the actual customer test.
+- Live timestamp/count advances then stops after Stop. Bootstrap-missing live functions are not silently treated as available.
+- Disabled writes/header/origin checks yield 403; background contention yields 409. Cancellation is scoped to own demo sessions.
+## API
+GET /api/health is process-only; /api/config reports actual mode/dataset. GET /api/inventory, /api/status, /api/job/<id>, /api/live/status, /api/monitor/activity.
+POST stage/reset/create_external/materialize/query and live routes retain the original API names for compatibility. In local mode **/api/step/create_external loads local source tables**, despite its historical route name. POST requires X-ELTA-Demo: approved, enabled server flags and appropriate origin. The custom header is acknowledgement, not authentication.
+Poll jobs to done/error. Do not confuse submission with completed data loading. Optional mode=s3 is separately documented; UI labels follow /api/config.

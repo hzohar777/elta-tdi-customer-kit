@@ -14,7 +14,7 @@ Parquet file per day per dataset). That gives:
   - The exact same 30 units used again for materialization, each a real,
     separately committed INSERT that a polling connection can actually see.
 
-Run on airflow-1:
+Run from the approved application host (local source is the default):
   nohup .venv/bin/python3 -u \
     app/elta_control_api.py > elta_api.log 2>&1 &
 """
@@ -28,14 +28,20 @@ import uuid
 import psycopg2
 from flask import Flask, jsonify, request, send_from_directory
 import live_feed
+import local_source
 
 DSN = os.environ["ELTA_GP_DSN"]
 _target = psycopg2.extensions.parse_dsn(DSN)
 if _target.get("dbname") != "elta_demo" or _target.get("user") in ("gpadmin", "postgres", None):
     raise ValueError("Use a dedicated elta_demo database and a non-administrator demo owner")
-BUCKET = os.environ["ELTA_S3_BUCKET"]
+SOURCE_MODE = os.environ.get("ELTA_SOURCE_MODE", "local")
+DATASET = os.environ.get("ELTA_DATASET", "smoke")
+if SOURCE_MODE not in ("local", "s3"):
+    raise ValueError("ELTA_SOURCE_MODE must be local or s3")
+local_source.dataset_root(DATASET)
+BUCKET = os.environ.get("ELTA_S3_BUCKET", "")
 PXF_SERVER = os.environ.get("ELTA_PXF_SERVER", "elta_s3")
-if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", BUCKET):
+if SOURCE_MODE == "s3" and not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", BUCKET):
     raise ValueError("ELTA_S3_BUCKET must be a valid bucket name without a prefix")
 if not re.fullmatch(r"[A-Za-z0-9_-]+", PXF_SERVER):
     raise ValueError("Invalid ELTA_PXF_SERVER")
@@ -77,6 +83,10 @@ _stage_lock = threading.Lock()
 def db():
     return psycopg2.connect(DSN, application_name="elta-demo", connect_timeout=10,
                            options="-c search_path=public -c statement_timeout=600000")
+
+
+def source_name(external_name):
+    return external_name.replace("ext_", "src_", 1) if SOURCE_MODE == "local" else external_name
 
 
 def new_job():
@@ -132,6 +142,11 @@ def health():
     return jsonify({"ok": True})
 
 
+@app.route("/api/config")
+def config():
+    return jsonify(source_mode=SOURCE_MODE, dataset=DATASET, max_workers=MAX_WORKERS)
+
+
 @app.route("/api/job/<job_id>")
 def job_status(job_id):
     j = JOBS.get(job_id)
@@ -149,6 +164,7 @@ def status():
     out = {}
     for t in ["ext_sensor_sites", "ext_zones", "track_points", "coop_points",
               "zones", "sensor_sites", "live_tracks"]:
+        t = source_name(t) if t.startswith("ext_") else t
         try:
             cur.execute(f"SELECT count(*) FROM {t}")
             out[t] = cur.fetchone()[0]
@@ -163,6 +179,9 @@ def status():
 def inventory():
     """The real, static shape of the S3 archive -- used by the frontend to
     draw the box grid up front, before any data has been touched."""
+    if SOURCE_MODE == "local":
+        return jsonify(items=[{"id": item, "group": group, "label": relative}
+                              for item, _, group, relative in local_source.specs()])
     items = [{"id": "sensor_sites", "group": "sensor_sites", "label": "sensor_sites/part-0.parquet"},
              {"id": "zones", "group": "zones", "label": "zones/part-0.parquet"}]
     for d in DAYS:
@@ -183,7 +202,7 @@ def _ext_table_names():
         names.append(f"ext_tracks_{d.replace('-', '')}")
     for d in DAYS:
         names.append(f"ext_coop_{d.replace('-', '')}")
-    return names
+    return [source_name(name) for name in names]
 
 
 def _reset_job(job_id):
@@ -213,7 +232,8 @@ def _reset_job(job_id):
             box_id = f"drop_{name}"
             emit(job_id, {"id": box_id, "status": "running"})
             t0 = time.time()
-            cur.execute(f"DROP EXTERNAL TABLE IF EXISTS {name}")
+            kind = "TABLE" if SOURCE_MODE == "local" else "EXTERNAL TABLE"
+            cur.execute(f"DROP {kind} IF EXISTS {name}")
             emit(job_id, {"id": box_id, "status": "done", "seconds": round(time.time() - t0, 1)})
 
         c.close()
@@ -234,6 +254,7 @@ def step_reset():
 # no shared state between files, so this is safe to parallelize).
 # ---------------------------------------------------------------------------
 def _create_one_external(job_id, box_id, name, cols, path):
+    c = None
     try:
         emit(job_id, {"id": box_id, "status": "running"})
         t0 = time.time()
@@ -250,10 +271,17 @@ def _create_one_external(job_id, box_id, name, cols, path):
         emit(job_id, {"id": box_id, "status": "done", "rows": rows, "seconds": round(time.time() - t0, 1)})
     except Exception as e:
         emit(job_id, {"id": box_id, "status": "error", "error": str(e)})
+    finally:
+        if c is not None:
+            c.close()
 
 
 def _create_external_job(job_id):
     try:
+        if SOURCE_MODE == "local":
+            result = local_source.load(db, DATASET, lambda item: emit(job_id, item))
+            finish(job_id, result=result)
+            return
         track_cols = ("track_id text, sensor_id text, ts timestamp, lat float8, lon float8, alt_m float8, "
                       "speed_kt float8, heading_deg float8, rcs float8, class_code text, confidence float8")
         coop_cols = ("contact_id text, ts timestamp, lat float8, lon float8, sog float8, cog float8, "
@@ -295,6 +323,7 @@ def step_create_external():
 # each a real, separately-committed INSERT on its own connection.
 # ---------------------------------------------------------------------------
 def _load_one_partition(job_id, box_id, target_table, select_cols, ext_table):
+    c = None
     try:
         emit(job_id, {"id": box_id, "status": "running"})
         t0 = time.time()
@@ -308,21 +337,33 @@ def _load_one_partition(job_id, box_id, target_table, select_cols, ext_table):
                       "running_total": total, "seconds": round(time.time() - t0, 1)})
     except Exception as e:
         emit(job_id, {"id": box_id, "status": "error", "error": str(e)})
+    finally:
+        if c is not None:
+            c.close()
 
 
 def _materialize_job(job_id):
+    c = None
     try:
+        if SOURCE_MODE == "local":
+            _, source_entries = local_source.validate(DATASET)
         c = db(); c.autocommit = True; cur = c.cursor()
+        if SOURCE_MODE == "local":
+            for _, table, _, relative in local_source.specs():
+                cur.execute(f"SELECT count(*) FROM {table}")
+                if cur.fetchone()[0] != source_entries[relative]["rows"]:
+                    raise ValueError("Complete local Stage 1 successfully before materializing")
 
         for t in ["track_points", "coop_points", "zones", "sensor_sites"]:
             cur.execute(f"DROP TABLE IF EXISTS {t}")
 
-        cur.execute("""
+        storage = "WITH (appendonly=false)" if SOURCE_MODE == "local" else "WITH (appendonly=true, orientation=column, compresstype=zstd)"
+        cur.execute(f"""
             CREATE TABLE track_points (
               track_id text, sensor_id text, ts timestamp, lat float8, lon float8, alt_m float8,
               speed_kt float8, heading_deg float8, rcs float8, class_code text, confidence float8,
               geog geography(Point,4326)
-            ) WITH (appendonly=true, orientation=column, compresstype=zstd)
+            ) {storage}
             DISTRIBUTED BY (track_id)
             PARTITION BY RANGE (ts)
             (START ('2026-08-01'::timestamp) INCLUSIVE END ('2026-08-15'::timestamp) EXCLUSIVE
@@ -342,7 +383,7 @@ def _materialize_job(job_id):
         emit(job_id, {"id": "sensor_sites", "status": "running"})
         t0 = time.time()
         cur.execute("INSERT INTO sensor_sites SELECT sensor_id, lat, lon, type, nominal_range_km, "
-                    "ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography FROM ext_sensor_sites")
+                    f"ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography FROM {source_name('ext_sensor_sites')}")
         cur.execute("SELECT count(*) FROM sensor_sites")
         emit(job_id, {"id": "sensor_sites", "status": "done", "rows": cur.fetchone()[0],
                       "seconds": round(time.time() - t0, 1)})
@@ -350,7 +391,7 @@ def _materialize_job(job_id):
         emit(job_id, {"id": "zones", "status": "running"})
         t0 = time.time()
         cur.execute("INSERT INTO zones SELECT zone_id, name, zone_class, "
-                    "ST_SetSRID(ST_GeomFromText(geom_wkt), 4326) FROM ext_zones")
+                    f"ST_SetSRID(ST_GeomFromText(geom_wkt), 4326) FROM {source_name('ext_zones')}")
         cur.execute("SELECT count(*) FROM zones")
         emit(job_id, {"id": "zones", "status": "done", "rows": cur.fetchone()[0],
                       "seconds": round(time.time() - t0, 1)})
@@ -364,12 +405,12 @@ def _materialize_job(job_id):
             tasks.append((f"tracks_{d}", "track_points",
                           "track_id, sensor_id, ts, lat, lon, alt_m, speed_kt, heading_deg, rcs, "
                           "class_code, confidence, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography",
-                          f"ext_tracks_{d.replace('-', '')}"))
+                          source_name(f"ext_tracks_{d.replace('-', '')}")))
         for d in DAYS:
             tasks.append((f"coop_{d}", "coop_points",
                           "contact_id, ts, lat, lon, sog, cog, contact_type, declared_id, "
                           "ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography",
-                          f"ext_coop_{d.replace('-', '')}"))
+                          source_name(f"ext_coop_{d.replace('-', '')}")))
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             futures = [pool.submit(_load_one_partition, job_id, *t) for t in tasks]
@@ -399,6 +440,9 @@ def _materialize_job(job_id):
         finish(job_id, result={"track_points": tp, "coop_points": cp, "index_seconds": index_seconds})
     except Exception as e:
         finish(job_id, error=str(e))
+    finally:
+        if c is not None:
+            c.close()
 
 
 @app.route("/api/step/materialize", methods=["POST"])

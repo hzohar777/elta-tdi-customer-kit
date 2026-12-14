@@ -1,244 +1,235 @@
 <!doctype html><html lang='en'><meta charset='utf-8'><title>ELTA TDI Installation Handbook</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:1100px;margin:40px auto;padding:0 24px;color:#182b49}
     h1,h2{color:#154b78}code{background:#eef2f6;padding:2px 4px;overflow-wrap:anywhere}
     section{border-top:2px solid #d5dfe9;margin-top:36px;padding-top:12px}
-    .bullet{margin-left:18px}a{color:#075b99}@media print{section{break-before:page}nav{display:none}}</style><body><h1>ELTA TDI — Installation &amp; Handover Handbook</h1><nav><a href='#doc0'>START_HERE</a> | <a href='#doc1'>00_READINESS_AND_GAPS</a> | <a href='#doc2'>01_CUSTOMER_WORKSHEET</a> | <a href='#doc3'>02_INSTALLATION</a> | <a href='#doc4'>03_DEMO_RUNBOOK</a> | <a href='#doc5'>04_OPERATIONS_SECURITY</a> | <a href='#doc6'>05_PROVENANCE</a> | <a href='#doc7'>VALIDATION</a></nav><section id='doc0'><h1>ELTA TDI — Customer Installation &amp; Demo Kit</h1>
-<p>Prepared 12 December 2026. <strong>Geospatial ELTA demo</strong>, not the World Cup streaming demo.</p>
-<h2>Start with these documents</h2>
-<p>1. <code>docs/00_READINESS_AND_GAPS.md</code> — what is included, what is reconstructed, and what must be supplied before travel.</p>
-<p>2. <code>docs/01_CUSTOMER_WORKSHEET.md</code> — customer infrastructure, network, certificates and approvals.</p>
-<p>3. <code>docs/02_INSTALLATION.md</code> — ordered platform/application installation procedure.</p>
-<p>4. <code>docs/03_DEMO_RUNBOOK.md</code> — presenter steps and acceptance criteria.</p>
-<p>5. <code>docs/04_OPERATIONS_SECURITY.md</code> — security, troubleshooting, shutdown and rollback.</p>
-<p>6. <code>docs/05_PROVENANCE.md</code> and <code>docs/VALIDATION.md</code> — sources and actual validation results.</p>
-<h2>What is in the folder</h2>
-<p class='bullet'>• <code>app/</code>: recovered and adapted Flask API, browser dashboard, reconstructed live writer.</p>
-<p class='bullet'>• <code>data/smoke/</code>: ready-made small Parquet dataset, 8,000 track points / 2,300 cooperative reports.</p>
-<p class='bullet'>• <code>data/presentation/</code>: ready-made larger dataset, 2,000,000 track points / 575,000 cooperative reports / 50,000 distinct tracks.</p>
-<p class='bullet'>• <code>scripts/</code>: setup, read-only preflight, data generation, explicit upload and offline staging.</p>
-<p class='bullet'>• <code>sql/</code>: reconstructed live-table bootstrap and read-only acceptance queries.</p>
-<p class='bullet'>• <code>config/</code>: customer environment, PXF S3-compatible and optional Linux service templates.</p>
-<p class='bullet'>• <code>presentations/</code>: editable ELTA PowerPoint, PDF and complete interactive offline HTML deck.</p>
-<p class='bullet'>• <code>media/</code>: English/Hebrew videos and original narration/subtitles.</p>
-<p class='bullet'>• <code>offline/wheels/</code>: staged third-party Python wheels for Linux x86-64 CPython 3.11, not an OS/Python installer.</p>
-<p class='bullet'>• <code>MANIFEST.json</code>, <code>SHA256SUMS</code>: file inventory and integrity checks.</p>
+    .bullet{margin-left:18px}a{color:#075b99}@media print{section{break-before:page}nav{display:none}}</style><body><h1>ELTA TDI — Installation &amp; Handover Handbook</h1><nav><a href='#doc0'>START_HERE</a> | <a href='#doc1'>00_READINESS_AND_GAPS</a> | <a href='#doc2'>01_CUSTOMER_WORKSHEET</a> | <a href='#doc3'>02_INSTALLATION</a> | <a href='#doc4'>03_DEMO_RUNBOOK</a> | <a href='#doc5'>04_OPERATIONS_SECURITY</a> | <a href='#doc6'>05_PROVENANCE</a> | <a href='#doc7'>06_AIRGAP_HE</a> | <a href='#doc8'>VALIDATION</a></nav><section dir='auto' id='doc0'><h1>ELTA TDI — offline installation and handover</h1>
+<p>Updated 14 December 2026. Default mode is <strong>local CSV → Greenplum/PostGIS</strong>, not S3/PXF and not the unrelated World Cup demo.</p>
+<h2>Read in order</h2>
+<p>1. <code>docs/06_AIRGAP_HE.md</code> — Hebrew disconnected-installation guide, including installed/missing platform scenarios.</p>
+<p>2. <code>docs/00_READINESS_AND_GAPS.md</code> and <code>docs/01_CUSTOMER_WORKSHEET.md</code> — platform/media readiness.</p>
+<p>3. <code>docs/02_INSTALLATION.md</code> — English installation procedure.</p>
+<p>4. <code>docs/03_DEMO_RUNBOOK.md</code> and <code>docs/04_OPERATIONS_SECURITY.md</code> — presenting, acceptance and rollback.</p>
+<p>5. <code>docs/VALIDATION.md</code> — what was actually tested and what was not.</p>
+<h2>Repository contents</h2>
+<p class='bullet'>• <code>app/</code>: API, dashboard and synthetic live writer; default <code>ELTA_SOURCE_MODE=local</code>.</p>
+<p class='bullet'>• <code>data/csv/smoke/</code> and <code>data/csv/presentation/</code>: 30 ready-made local CSV/gzip files per dataset, schemas/checksums in each manifest.</p>
+<p class='bullet'>• <code>scripts/generate_csv.py</code>, <code>scripts/verify_csv.py</code>: standard-library-only source generation/validation.</p>
+<p class='bullet'>• <code>scripts/load_local.py</code>: plan by default; explicit confirmed apply loads local data without cloud services.</p>
+<p class='bullet'>• <code>offline/wheels/</code>: Linux x86-64 CPython 3.11 app packages; install with <code>scripts/setup.sh --offline</code> only.</p>
+<p class='bullet'>• <code>offline/PLATFORM_MEDIA_REQUIRED.json</code>: explicit missing platform/OS/tool installer inventory.</p>
+<p class='bullet'>• <code>presentations/</code> and <code>media/</code>: existing editable/offline decks, PDF and English/Hebrew recordings.</p>
+<p class='bullet'>• Original Parquet/S3 tooling remains an optional alternative, not a local-path dependency.</p>
 <h2>Important boundaries</h2>
-<p>This is an <strong>installation/handover bundle, not a tested customer appliance</strong>. Licensed Greenplum, PXF and PostGIS packages, OS packages, target Python, AWS CLI, customer secrets and certificates must be supplied separately. No licensed controller OVA is included.</p>
-<p>The original database was unreachable during packaging. The application was recovered, but original data and live-feed functions could not be exported. Replacement datasets and live-feed code are explicitly reconstructed. Do not present their query results or timings as the original lab measurements.</p>
-<p>Writes, table recreation and query cancellation are disabled by default. Use only a dedicated <code>elta_demo</code> database with a dedicated non-admin object owner. Never target a production/shared database.</p>
-<h2>Presentation-only option (no database required)</h2>
-<p>Open <code>presentations/offline-deck/index.html</code> in Chrome, or run a local static server from that directory using <code>python3 -m http.server 8000 --bind 127.0.0.1</code> and open <code>http://127.0.0.1:8000</code>. Videos and PowerPoint also work independently of the live environment. Content describes the recorded lab; it is not proof of customer deployment.</p>
-<h2>תקציר בעברית</h2>
-<p>זו ערכת התקנה והעברת ידע לדמו הגיאו־מרחבי של ELTA: קוד, קובצי Parquet סינתטיים, הוראות, תבניות הגדרה, מצגת אופליין, PowerPoint, PDF וסרטונים בעברית ובאנגלית.</p>
-<p>לפני הגעה ללקוח יש להשלים את מסמך המוכנות, פרטי התשתית, חבילות הרישוי והתעודות. סביבת הלקוח טרם נבדקה. הנתונים ומנגנון ה־Live שוחזרו לצורך הערכה ואינם ייצוא מהמעבדה המקורית. פעולות מחיקה וטעינה חסומות כברירת מחדל.</p></section><section id='doc1'><h1>Readiness and gaps — read before taking the kit onsite</h1>
-<h2>Included</h2>
-<p class='bullet'>• ELTA dashboard and API recovered from the lab, then adapted for customer configuration.</p>
-<p class='bullet'>• Offline HTML presentation, editable PPTX, PDF, English and Hebrew recordings, narration/subtitles.</p>
-<p class='bullet'>• Both generated datasets already included; PyArrow is needed only to regenerate them.</p>
-<p class='bullet'>• Dependency wheels staged for <strong>Linux x86-64 / CPython 3.11</strong>. Universal wheels plus compatible manylinux wheels are included; these are not Mac/Windows/ARM packages.</p>
-<p class='bullet'>• PXF configuration example, application setup/preflight, bootstrap SQL, acceptance SQL, manifest and checksums.</p>
-<h2>Reconstructed, not recovered from the original database</h2>
-<p class='bullet'>• Synthetic data generator and both datasets. Their columns/object paths match the recovered API.</p>
-<p class='bullet'>• <code>app/live_feed.py</code>: an in-process synthetic writer, approximately 20 rows every 2 seconds with 15-minute retention. It does <strong>not</strong> reproduce the original <code>live_poller.py</code>, S3 streaming or stored functions.</p>
-<p class='bullet'>• Live-table SQL bootstrap. Original live-feed database functions are deliberately not required.</p>
-<h2>Customer must supply / approve</h2>
-<p>1. Exact licensed TDI/Greenplum release and deployment architecture; platform installer, entitlements and approved vendor documentation. Reference lab skill described GP 7.7.1/PostGIS 3.3.2, but the database was unavailable and those versions could not be independently verified at packaging time.</p>
-<p>2. Vendor-supported PXF build and <code>s3:parquet</code> compatibility; PostGIS extension binaries matching that Greenplum/OS release; PXF extension/formatter registration.</p>
-<p>3. Linux OS and repository packages, Python 3.11 with venv/pip, AWS CLI if using the included uploader, DNS/NTP, certificates and CA truststores.</p>
-<p>4. Existing isolated S3-compatible bucket, actual endpoint/vendor/version, tested path-style/TLS settings, capacity and access policies. The deck proposes vSAN S3-compatible storage; the actual customer implementation must be confirmed.</p>
-<p>5. Demo database owner, authentication method, database/PXF object privileges, network rules and a maintenance/demo window.</p>
-<p>6. Third-party license/security review and customer transfer/scanning approval for decks, media, Python wheels and synthetic geospatial content.</p>
-<p>7. End-to-end acceptance at the customer, first with smoke data, then presentation data. Current package validation does not substitute for this.</p>
-<h2>Not bundled</h2>
-<p class='bullet'>• TDI controller OVA, Greenplum/PostGIS/PXF installers, licenses, OS images, AWS CLI/Python installers, Java packages or customer certificates.</p>
-<p class='bullet'>• Original Parquet objects, original database dump, original live poller/functions, credentials, SSH keys, lab service configuration, customer production data.</p>
-<p class='bullet'>• Unrelated World Cup/Retail demos, commercial proposals or pricing.</p>
-<h2>Platform vs POC scope</h2>
-<p>The existing TDI Installation SOW v1.2 describes installation/initial configuration and explicitly excludes POC data loading, use-case workflows and query development. This kit includes POC application material; agree a separate customer-approved demo/POC scope rather than treating it as automatically covered by that SOW.</p>
-<h2>Release status</h2>
-<p>Prepared for transfer and target testing, <strong>not certified air-gapped and not customer-installed</strong>. See <code>VALIDATION.md</code> for tests actually executed. Do not promise original counts of matched/unmatched tracks, original screenshots or original timings with reconstructed data.</p></section><section id='doc2'><h1>Customer readiness worksheet</h1>
-<p>Complete these fields with ELTA before installation; do not put passwords here.</p>
-<h2>Ownership and approvals</h2>
-<p class='bullet'>• Customer technical owner / DBA / storage / network / security contacts: TBD</p>
-<p class='bullet'>• Approved POC scope and acceptance owner: TBD</p>
-<p class='bullet'>• Maintenance/demo window, transfer method and scanning approval: TBD</p>
-<p class='bullet'>• Internet restricted or fully air-gapped? Approved dependency-staging route: TBD</p>
-<p class='bullet'>• OS / CPU architecture / Python version: proposed Linux x86-64, CPython 3.11; confirm.</p>
-<h2>Platform</h2>
-<p class='bullet'>• Licensed TDI and Greenplum versions/builds and vendor deployment guide: TBD</p>
-<p class='bullet'>• Coordinator/standby/segment inventory, sizing, storage policy and headroom: TBD</p>
-<p class='bullet'>• Vendor-approved PXF version, deployment topology, config directory and Java truststore: TBD</p>
-<p class='bullet'>• PostGIS package version, extension schema and GiST support: TBD</p>
-<p class='bullet'>• Database hostname/port: TBD / 5432</p>
-<p class='bullet'>• Database: <code>elta_demo</code> (dedicated, newly created)</p>
-<p class='bullet'>• Non-admin object owner: <code>elta_demo</code> or customer-approved dedicated name</p>
-<p class='bullet'>• SSL mode / CA / certificate hostname / credential delivery: TBD</p>
-<p class='bullet'>• DBA approval for demo owner DDL, PXF external-table creation, PostGIS execution and own-session cancellation: TBD</p>
-<h2>Object storage</h2>
-<p class='bullet'>• Product/version and S3-compatible endpoint: TBD</p>
-<p class='bullet'>• Dedicated existing bucket: proposed <code>elta-demo</code></p>
-<p class='bullet'>• TLS CA/certificate hostname and path-style compatibility: TBD</p>
-<p class='bullet'>• App/staging uploader profile: TBD; no credentials in this worksheet.</p>
-<p class='bullet'>• PXF credential provider/secret delivery on every participating host: TBD</p>
-<p class='bullet'>• Policy: PXF read/list only; uploader put/list only as approved; no blanket admin/delete rights.</p>
-<p class='bullet'>• Select exactly one dataset per bucket root: smoke OR presentation. They use the same 30 keys.</p>
-<h2>Network flows</h2>
-<p class='bullet'>• Presenter browser → local SSH tunnel: TCP 8899, loopback only.</p>
-<p class='bullet'>• Presenter → approved bastion/app host: SSH 22, if using the recommended tunnel.</p>
-<p class='bullet'>• API host → Greenplum coordinator: TCP 5432 or approved configured port.</p>
-<p class='bullet'>• Greenplum/PXF hosts → object endpoint: HTTPS 443 or actual configured port.</p>
-<p class='bullet'>• Staging/uploader host → object endpoint: same HTTPS endpoint.</p>
-<p class='bullet'>• Greenplum cluster internode ports and PXF service ports: use the approved vendor topology/firewall matrix; do not assume only 5432 is sufficient.</p>
-<p class='bullet'>• DNS/NTP/PKI/identity/dependency mirror: customer-approved ports/endpoints.</p>
-<p>No Airflow, RabbitMQ, OpenMetadata or OpenSearch is required by this ELTA demo application. Those belonged to other lab demos.</p>
-<h2>Capacity</h2>
-<p>Record CPU/RAM/disk for app host and Greenplum segments and measure a smoke load. The application uses 2 concurrent loads by default, configurable up to 8. Native geospatial columns, GiST indexes, replication of cooperative data and temporary query space can exceed compressed Parquet size substantially. Replication increases storage on every segment. Do not size from MP4 or Parquet size alone; have the DBA approve presentation-scale capacity.</p>
+<p>Greenplum and PostGIS must already exist or be installed by the customer/platform team from preapproved offline vendor media. No installer/license/OS/Python image is fabricated or included. If already installed, do not reinstall them.</p>
+<p>The app streams local files using COPY FROM STDIN; no manual file distribution to Segments. It requires internal database connectivity, not internet. Mutations are disabled by default and restricted to an isolated demo database.</p>
+<p>Historical data/live-feed artifacts could not be exported; the source datasets and writer are reconstructed synthetic replacements. Recorded results/timings are not ELTA measurements.</p>
+<h2>Presentation only</h2>
+<p>Open <code>presentations/offline-deck/index.html</code> in an approved browser, or serve that directory on loopback with the already installed Python using <code>python3 -m http.server 8000 --bind 127.0.0.1</code>. PowerPoint/PDF/videos need no database. The live control dashboard must instead be served by the API.</p>
+<h2>העיקר בעברית</h2>
+<p>מעבירים את כל תוכן הריפו פנימה בתהליך מאושר. מתקינים את חבילות היישום מקומית בלבד, ובוחרים קובצי CSV מוכנים. אין צורך באמזון, S3 או PXF. אם Greenplum/PostGIS חסרים, יש להכין מראש את חבילות הספק התואמות; אם מותקנים, רק לבדוק ולא להתקין מחדש. המדריך העברי מסביר את שלושת המצבים.</p></section><section dir='auto' id='doc1'><h1>Readiness and gaps — disconnected customer</h1>
+<h2>Included and required for the default path</h2>
+<p>All demo source code, synthetic CSV files, generation/verification scripts, SQL, configuration templates, presentations and local Python wheels are in the repository. Local CSV mode needs Greenplum/PostGIS and the Python app dependencies, not Amazon, S3, PXF, AWS CLI, PyArrow, Docker, npm or CDN access.</p>
+<h2>Already installed? Do not reinstall</h2>
+<p>Have the DBA check Greenplum version and PostGIS activation <strong>in the demo database</strong>. Existing matching platform components need verification/permissions only. PostGIS files installed on hosts and the extension activated in a database are different checks.</p>
+<h2>Missing platform components</h2>
+<p>Read <code>06_AIRGAP_HE.md</code> and <code>02_INSTALLATION.md</code>: obtain matching authorized Greenplum/PostGIS packages and every OS/runtime dependency in an approved staging environment, verify signatures/licenses, transfer through customer controls and install without external repositories. There is no generic safe platform installer here.</p>
+<p><code>offline/PLATFORM_MEDIA_REQUIRED.json</code> explicitly lists what is not bundled: licensed Greenplum, matching PostGIS build, OS/Python/venv/pip installers and supported psql if needed. A controller OVA is not a substitute for a working Greenplum cluster. Do not claim bare-machine readiness until this inventory is complete.</p>
+<h2>Target compatibility</h2>
+<p>The bundled app wheels target Linux x86-64 CPython 3.11. Full optional PyArrow regeneration also requires the included manylinux_2_28 wheel&#x27;s glibc baseline; the local CSV path does not use it. Mac/Windows/ARM/other Python wheels and OS installers are not included. Customer OS, CPU, Python and Greenplum/PostGIS versions remain to be confirmed.</p>
+<h2>Source and deployment limits</h2>
+<p>Data/live writer are reconstructed, not original exports. Default local track storage uses heap with daily partitions and GiST indexes; optional S3 retains recovered column-store DDL. Check actual Greenplum/PostGIS version support, privileges and capacity; replication and indexes consume more space than compressed files.</p>
+<p>No customer installation, DB load, platform update or live environment mutation was performed as part of the repository update. Full isolated target/runtime/performance acceptance is pending. Pattern screening/unit tests are not security certification.</p>
+<h2>Scope and approval</h2>
+<p>Agree POC data loading and demonstration scope separately from platform installation. Transfer only approved synthetic/public presentation material; no live customer information or secrets in this repository.</p></section><section dir='auto' id='doc2'><h1>Disconnected customer readiness worksheet</h1>
+<p>Complete with ELTA; do not enter passwords.</p>
+<h2>Owners and scope</h2>
+<p class='bullet'>• Customer DBA/platform/network/security contacts and acceptance owner: TBD</p>
+<p class='bullet'>• Approved transfer/scanning route, maintenance window and POC scope: TBD</p>
+<p class='bullet'>• Existing Greenplum? Version/build/topology/health: TBD</p>
+<p class='bullet'>• Existing PostGIS? Matching package on required hosts and active in elta_demo: TBD</p>
+<p class='bullet'>• Actual OS/release/CPU, glibc and Python/venv/pip versions: TBD</p>
+<p class='bullet'>• Missing-media inventory and customer signature/license approval: see offline/PLATFORM_MEDIA_REQUIRED.json</p>
+<h2>Database and runtime</h2>
+<p class='bullet'>• Dedicated database: elta_demo; dedicated non-admin object owner: TBD</p>
+<p class='bullet'>• Coordinator hostname/port, internal DNS/NTP/PKI and server CA file: TBD</p>
+<p class='bullet'>• Protected libpq passfile/secret-delivery method: TBD</p>
+<p class='bullet'>• Approved app host and browser/tunnel access: TBD</p>
+<p class='bullet'>• Expected baseline: Linux x86-64 CPython 3.11; matching app wheels already bundled</p>
+<p class='bullet'>• PostGIS in public-visible search path, heap/partition/GiST support and demo DDL rights: DBA to verify</p>
+<h2>Local data mode</h2>
+<p>ELTA_SOURCE_MODE=local, initially ELTA_DATASET=smoke. No bucket/PXF/AWS settings needed. Thirty CSV files become ordinary src_* tables. They consume DB storage in addition to analytical tables. Approve disk/index/temporary-query headroom before presentation-scale loading.</p>
+<h2>Network flows — internal only</h2>
+<p class='bullet'>• Browser to local API/tunnel: loopback TCP 8899.</p>
+<p class='bullet'>• Presenter to approved bastion/app host: SSH 22 if tunneling.</p>
+<p class='bullet'>• API/loader to coordinator: internal TCP 5432 or approved configured port.</p>
+<p class='bullet'>• Greenplum cluster inter-node flows: vendor topology/firewall matrix, not just 5432.</p>
+<p class='bullet'>• Approved internal DNS/NTP/PKI/identity services as required by platform policy.</p>
+<p>No internet destinations are required by local ingestion or the offline UI. No Airflow/RabbitMQ/OpenMetadata/OpenSearch is required.</p>
+<h2>Optional storage path only</h2>
+<p>If separately demonstrating object storage, identify INTERNAL S3-compatible endpoint, bucket, matching PXF build, credentials/policy and JVM CA trust on every required host. This is not needed for local CSV.</p>
 <h2>Go/no-go</h2>
-<p>Do not enable writes until the customer confirms the dedicated database, object ownership, bucket isolation, network/TLS, packages, backup/rollback expectations and demo window. Obtain sign-off after smoke acceptance before loading the larger dataset.</p></section><section id='doc3'><h1>Installation — ordered procedure</h1>
-<p>Run these steps only after completing the readiness worksheet. Examples assume Bash on an approved Linux x86-64 app host, CPython 3.11, kit at <code>/opt/elta-demo</code> and a <strong>new isolated database</strong>. Adjust paths with customer approval. This document does not authorize changes to production.</p>
-<h2>1. Verify the transfer</h2>
-<p>From the kit root, run <code>sha256sum -c SHA256SUMS</code> (on macOS use <code>shasum -a 256 -c SHA256SUMS</code>). Review <code>docs/VALIDATION.md</code> and all unresolved readiness items.</p>
-<h2>2. Install the licensed platform separately</h2>
-<p>The customer/platform team installs its licensed Greenplum/TDI release following the version-specific vendor procedure, including coordinator/segments, service accounts, OS/kernel/storage/network settings and cluster validation. Install matching PostGIS and PXF packages, configure/initialize PXF on every required host and register its formatter/extension in the demo database as prescribed by that release. Verify <code>s3:parquet</code> support.</p>
-<p>There is no safe generic Greenplum installer in this kit. A controller OVA alone is not a substitute for the selected data-platform installation. Never run PostgreSQL-only DDL as a replacement: this app uses Greenplum distribution and partitioning.</p>
-<h2>3. Create the isolated database and owner (DBA)</h2>
-<p>Provision <code>elta_demo</code>, owned by a dedicated non-admin role. Deny unrelated users access. Install PostGIS in the schema visible through <code>search_path=public</code>; register PXF in this database and grant the exact version-specific external-table capabilities required by the dedicated owner. Grant database/schema create/use and ownership of its demo objects, not platform superuser.</p>
-<p>Verify privileges by creating a disposable object in the isolated database using the dedicated role, then removing it. Do not grant <code>gpadmin</code> to make a permissions error disappear. The API refuses <code>gpadmin</code>/<code>postgres</code>, and requires <code>dbname=elta_demo</code> explicitly in its DSN.</p>
-<h2>4. Configure S3-compatible storage and PXF</h2>
-<p>Have the storage team provision a dedicated bucket. Configure the <code>elta_s3</code> server (or chosen <code>ELTA_PXF_SERVER</code>) using <code>config/pxf-s3-site.xml.example</code>, replacing endpoint and confirming its keys against the installed PXF version. Configure the vendor-approved credential provider on all relevant PXF hosts. Install the customer CA into the truststore used by the PXF JVM; OS/AWS trust alone is not enough.</p>
-<p>Synchronize/reload PXF using the release-specific vendor procedure. Test endpoint/DNS/TLS/access from <strong>every PXF host</strong>, not just from the laptop. Keep TLS verification enabled. Do not embed access keys in this distributed kit.</p>
-<h2>5. Configure the application environment</h2>
-<p>Copy <code>config/customer.env.example</code> to a protected location outside the kit; set its permissions to 600. Set the actual coordinator hostname/port, explicit dedicated database/owner, verified SSL settings, CA path, bucket, PXF server and S3 endpoint/profile. Defaults keep all writes off.</p>
-<p>Provide database credentials through a protected libpq passfile (<code>PGPASSFILE</code>) or approved secret injection. Do not put passwords on command lines, in DSNs, in shell history or into this handover folder.</p>
-<p>Source the protected shell environment in the terminal used below. For an optional systemd service, use a separate protected file of <code>KEY=value</code> entries <strong>without <code>export</code></strong>; the shell template is not directly systemd-compatible.</p>
-<h2>6. Install app dependencies</h2>
-<p>From the kit root run <code>bash scripts/setup.sh --offline</code>. This uses only staged wheels and installs Flask/psycopg2 into <code>.venv</code>. The supplied wheelhouse targets Linux x86-64 CPython 3.11. On a different architecture/Python version, stage the correct approved wheels first.</p>
-<p>For an approved connected installation, <code>bash scripts/setup.sh --online</code> is available. Python/venv/pip must already be installed. No OS packages are installed by the script.</p>
-<p>Run <code>.venv/bin/python scripts/preflight.py</code>. It performs read-only DB/extension checks, not a full PXF read. Missing live table before bootstrap is informational. Resolve all other issues.</p>
-<h2>7. Bootstrap the reconstructed live table</h2>
-<p>With a vendor-supported <code>psql</code> client and protected authentication, run <code>psql &quot;$ELTA_GP_DSN&quot; -v ON_ERROR_STOP=1 -f sql/01_bootstrap.sql</code> as the dedicated demo owner. The DSN must contain <strong>no password</strong>. This creates only <code>live_tracks</code> and its timestamp index. Other tables are created by the staged demo workflow.</p>
-<p>The customer build uses the Python live writer; do not install guessed <code>start_live_feed()</code>/<code>stop_live_feed()</code> functions or the unavailable lab poller.</p>
-<h2>8. Upload the smoke dataset (explicit customer change)</h2>
-<p>First verify the approved S3 profile and permission using the customer storage procedure. Run <code>.venv/bin/python scripts/upload_data.py --dataset data/smoke</code> to inspect the plan; this makes no network call and no changes.</p>
-<p>Only after approval run <code>.venv/bin/python scripts/upload_data.py --dataset data/smoke --apply --confirm-bucket &quot;$ELTA_S3_BUCKET&quot;</code>. It checks that the bucket already exists and uploads exactly 30 objects, overwriting matching keys. It does not create buckets or delete objects. Select <strong>one</strong> dataset: both variants use the same object names. <code>DATASET.json</code> is a local manifest and is not uploaded.</p>
-<p>If AWS CLI is not approved, use the approved S3 transfer tool to copy only the four top-level dataset directories to the bucket root, preserving case and paths. The app expects <code>tracks/dt=2026-08-01/part-0.parquet</code> etc. Bucket prefixes are not configurable.</p>
-<h2>9. Start in read-only-safe mode</h2>
-<p>With all write flags still <code>no</code>, run <code>bash scripts/start.sh</code> and leave it running. Open <code>http://127.0.0.1:8899/</code> on the API host, or establish an approved tunnel from the presenter laptop: <code>ssh -N -L 8899:127.0.0.1:8899 USER@APP_HOST</code>.</p>
-<p>Open the same localhost URL on the laptop. Do not open the live HTML dashboard as a <code>file://</code> page; it now calls its own origin. <code>/api/health</code> checks the API process only, not DB/PXF readiness.</p>
-<h2>10. Enable the approved isolated demo and test</h2>
-<p>Stop the foreground API with Ctrl-C. In the protected environment set <code>ELTA_ENABLE_WRITES=yes</code> and <code>ELTA_ALLOW_RESET=yes</code>, source it and restart. Leave <code>ELTA_ALLOW_MONITOR_CONTROL=no</code> unless query cancellation/load demonstration is approved.</p>
-<p>Follow <code>03_DEMO_RUNBOOK.md</code>: create/read external tables, wait for success, materialize, wait for success, then queries/live feed. Reset and materialize <strong>drop demo tables</strong>. Do not use them for upgrades or against real data.</p>
-<h2>11. Scale only after smoke sign-off</h2>
-<p>Stop the live feed. Upload <code>data/presentation</code> using the same explicit uploader procedure, then recreate external tables and materialize. Expected track rows: 2,000,000; cooperative rows: 575,000; distinct tracks: 50,000; sensors: 4; zones: 3. Timings and correlation outcomes will differ from the recorded lab.</p>
-<h2>12. Handover</h2>
-<p>Record actual platform versions, installed paths, endpoints, certificates/credential-delivery method, package inventory, test outcomes and owner sign-off without secrets. Return write flags to <code>no</code> when not presenting. Use the optional service template only after local startup is verified; the Flask demo remains local-only and is not production-hardened.</p></section><section id='doc4'><h1>Presenter runbook and acceptance</h1>
-<h2>Story</h2>
-<p>Synthetic sensor detections and cooperative position reports arrive as Parquet in S3-compatible storage. PXF exposes 30 objects without materializing them; Greenplum then materializes, distributes and spatially indexes them. PostGIS answers zone-incursion, range/closest-point and spatio-temporal correlation questions. A separately reconstructed synthetic writer demonstrates live ingestion and monitoring.</p>
-<h2>Before the meeting</h2>
-<p>Verify transfer integrity, customer readiness and installed platform. Keep the PPTX/PDF, offline HTML deck and videos available as a fallback. Know which dataset is loaded; do not show recorded timings as measurements from ELTA. Use a dedicated database and have the DBA present for the first run.</p>
-<h2>Live order</h2>
-<p>1. Open the dashboard through its local/tunneled API origin.</p>
-<p>2. Confirm the intended isolated target with the operator. Writes/recreation must be explicitly enabled; monitoring control can stay disabled.</p>
-<p>3. Optional Initialize/Reset: <strong>destructive</strong>, drops four native and thirty external tables, truncates live data and stops the writer. Use only on the dedicated demo database. Wait for its background job to finish.</p>
-<p>4. Stage 1 — Create/Refresh External Tables: reads all 30 objects via PXF. Every item must finish successfully. Zero row counts are not assumed failures, but supplied datasets should have nonempty daily files.</p>
-<p>5. Stage 2 — Materialize: drops/recreates and loads four native tables, then builds spatial indexes and analyzes. Wait for success before queries. Track data is distributed by ID and partitioned daily; cooperative/reference data is replicated.</p>
-<p>6. Zone Incursion: explain point/polygon intersection; inspect results rather than promising specific counts.</p>
-<p>7. Range Ring/CPA: select SNS-01 through SNS-04; show nearest tracks within 25 km.</p>
-<p>8. Correlation: explain match conditions, distance ≤500 m and time difference ≤120 seconds. It runs in a background job. The API sets optimizer off for this query and a 10-minute statement timeout. Do not start another stage until completion.</p>
-<p>9. Live Feed: Start, observe row count/latest timestamp increase, then Stop. This kit generates 20 synthetic observations about every 2 seconds locally and retains 15 minutes. It is not an S3 event-stream reproduction.</p>
-<p>10. Monitoring: lists only active queries belonging to this demo owner/application/database. If separately approved, enable monitor control and demonstrate a query cancellation. Never cancel arbitrary production sessions.</p>
-<p>11. Stop the feed, return write flags to <code>no</code> and restart/stop the API.</p>
-<h2>Acceptance evidence</h2>
-<p class='bullet'>• Integrity checks pass; preflight has no unresolved issues.</p>
-<p class='bullet'>• PXF sees exactly 30 objects, correct layout/schema and successful reads from all participating hosts.</p>
-<p class='bullet'>• Small dataset: track_points 8,000; coop_points 2,300; distinct tracks 200; zones 3; sensors 4.</p>
-<p class='bullet'>• Larger dataset: track_points 2,000,000; coop_points 575,000; distinct tracks 50,000; zones 3; sensors 4.</p>
-<p class='bullet'>• Run <code>sql/02_acceptance.sql</code> with the dedicated owner. Confirm no invalid coordinates/geometries and expected GiST index definitions. Index catalog counts may vary by partition implementation.</p>
-<p class='bullet'>• Zone/range requests return successful structured results. Correlation returns <code>matched_tracks + unmatched_tracks = total_tracks</code>; do not assume exactly half unmatched because spatial paths can overlap.</p>
-<p class='bullet'>• Live count/latest timestamp advances while active and stops advancing after Stop. Existing rows remain until reset or the next retention sweep.</p>
-<p class='bullet'>• Disabled mutation headers/flags yield HTTP 403; concurrent background stages yield HTTP 409; monitoring cannot cancel outside the demo owner/database/app scope.</p>
-<p class='bullet'>• Record actual timings and hardware; no original-lab performance commitment.</p>
-<h2>API quick reference</h2>
-<p>GET <code>/api/health</code>, <code>/api/inventory</code>, <code>/api/status</code>, <code>/api/job/&lt;id&gt;</code>, <code>/api/live/status</code>, <code>/api/monitor/activity</code>.</p>
-<p>POST <code>/api/step/reset</code>, <code>/api/step/create_external</code>, <code>/api/step/materialize</code>, <code>/api/step/zone_incursion</code>, <code>/api/step/range_ring</code>, <code>/api/step/correlation</code>, <code>/api/live/start</code>, <code>/api/live/stop</code>.</p>
-<p>Restricted POST <code>/api/monitor/fire_runaway</code>, <code>/api/monitor/kill/&lt;pid&gt;</code>.</p>
-<p>All POST calls require <code>X-ELTA-Demo: approved</code> plus enabled server flags. This header is a browser-safety acknowledgement, <strong>not authentication</strong>. The dashboard adds it automatically.</p>
-<p>Background stages return <code>job_id</code>; poll <code>/api/job/&lt;id&gt;</code> until <code>state</code> is <code>done</code> or <code>error</code>. Do not treat HTTP 200 on job submission as successful loading.</p></section><section id='doc5'><h1>Operations, security, offline staging and rollback</h1>
-<h2>Security boundaries</h2>
-<p class='bullet'>• Bind only to 127.0.0.1 and use SSH tunneling. The demo has no user authentication/TLS/reverse proxy; do not expose port 8899 directly on customer networks. A real remote service requires customer-approved authentication/TLS and hardening first.</p>
-<p class='bullet'>• No wildcard CORS. Browser mutations require a custom acknowledgement header and same-origin checks. These are not authorization against a local process/operator.</p>
-<p class='bullet'>• Explicit dedicated <code>elta_demo</code> DB, dedicated non-admin owner, 10-second connection timeout, 10-minute query timeout. Network/role isolation remains required; the name check is not a full authorization system.</p>
-<p class='bullet'>• Write flags default off. Table recreation requires a second flag; monitor actions require a third. Queries may still consume significant resources even when called “read-only”.</p>
-<p class='bullet'>• All API sessions use application_name <code>elta-demo</code>; monitor cancellation filters by database, role and this label, but that label alone is not a security boundary.</p>
-<p class='bullet'>• One API process only: jobs, stage lock and live feed live in memory. Do not use multiple workers or replicas. Restart loses job tracking and stops the synthetic writer; database queries/commits may have completed partially, so inspect state before retrying.</p>
-<p class='bullet'>• The original application&#x27;s error/connection cleanup is demo-grade. Inspect service/database logs and cancel outstanding demo queries after failed stages. No automatic customer-data cleanup is performed.</p>
-<p class='bullet'>• Protect credential files and logs, sanitize support bundles, keep credentials/certificates outside this transferable directory, and use the customer&#x27;s secret-management policy.</p>
-<h2>Offline readiness</h2>
-<p>The included wheelhouse targets Linux x86-64 CPython 3.11. It contains pinned direct packages and resolved transitive wheels at packaging time. Hashes cover them in SHA256SUMS; full wheel filenames/versions are in MANIFEST.json. Obtain customer license/security approval before use.</p>
-<p>On the target, <code>scripts/setup.sh --offline</code> installs app requirements with <code>--no-index</code>. Data is already generated; regeneration additionally needs <code>pip install --no-index --find-links offline/wheels -r requirements-data.txt</code> in the chosen venv. The wheelhouse does not install Python, lib-system dependencies, OS, Java, Greenplum, PXF, PostGIS, psql or AWS CLI.</p>
-<p>If rebuilding on a connected staging machine, run <code>scripts/stage_wheels.sh</code>; adjust platform/Python flags for the real target. Test a clean installation on an identical target image with network disabled. Rebuild hashes/archive after every change.</p>
-<p>Do not call this kit fully air-gap ready until all platform/OS/tool media, CAs and dependencies have been approved, staged and tested offline. The static deck does not require a live database; ignore its optional online backup link.</p>
+<p>Sign off platform/media inventory, dedicated DB, target-wheel compatibility, network/TLS and smoke acceptance before enabling larger loads. Do not activate external repositories to repair missing dependencies inside ELTA.</p></section><section dir='auto' id='doc3'><h1>Installation — disconnected environment</h1>
+<p><strong>Default: local CSV → Greenplum/PostGIS.</strong> No internet, Amazon, S3, PXF, AWS CLI or PyArrow is needed for this path. All commands are examples for an approved Linux app host, a copied repository and a NEW isolated database. Complete the customer worksheet first. Hebrew details: <code>06_AIRGAP_HE.md</code>.</p>
+<h2>1. Identify existing components</h2>
+<p>DBA checks <code>SELECT version();</code>, <code>SELECT extname,extversion FROM pg_extension;</code> and <code>SELECT PostGIS_Full_Version();</code> in the target demo database.</p>
+<p class='bullet'>• Greenplum + PostGIS already available: verify versions/health, do not reinstall the cluster.</p>
+<p class='bullet'>• Greenplum exists, PostGIS host package missing: obtain a supported matching build and all OS dependencies from approved offline media; DBA installs on every required host per the version-specific vendor guide.</p>
+<p class='bullet'>• PostGIS package exists but is not activated in the demo DB: DBA activates the installed extension per that release (commonly <code>CREATE EXTENSION postgis;</code>), then verifies it. Installing another generic PostgreSQL package is not the answer.</p>
+<p class='bullet'>• Greenplum absent: platform team prepares licensed vendor packages, full OS dependencies, guide, topology/capacity, host/service-account/network settings and performs the supported offline cluster installation first. This app does not provision a cluster. A controller OVA alone is not a cluster installer.</p>
+<p>Greenplum is the MPP database; PostGIS adds geography/geometry and spatial operations. Platform/OS/Python installers are NOT in this repo. See <code>offline/PLATFORM_MEDIA_REQUIRED.json</code>; missing media must be resolved before the air-gap transfer, not by enabling internet repos onsite.</p>
+<h2>2. Transfer the complete repository</h2>
+<p>Use approved staging/scanning/media procedures. Transfer all files, including data/csv and offline/wheels; no Git client or GitHub access is needed inside ELTA. Do not bring secrets or live customer data out. From the repository root run <code>sha256sum -c SHA256SUMS</code> (macOS: <code>shasum -a 256 -c SHA256SUMS</code>).</p>
+<h2>3. Verify application prerequisites</h2>
+<p>The shipped wheelhouse targets Linux x86-64 CPython 3.11. Python, venv and pip must already be present or installed from separately approved local OS media with a complete dependency closure. On other targets stage compatible wheels beforehand. No npm/Docker/CDN is used. Do not infer Linux runtime certification from local unit tests.</p>
+<h2>4. Prepare isolated database and permissions</h2>
+<p>DBA provisions elta_demo and a dedicated non-admin owner, with required connection/schema create/use and object ownership privileges. PostGIS must be active and visible via public search path. Do not grant gpadmin/postgres to bypass permissions. API requires explicit dbname=elta_demo and a dedicated user in ELTA_GP_DSN. PXF privileges/extension are not required for local mode.</p>
+<h2>5. Configure protected local environment</h2>
+<p>Copy <code>config/customer.env.example</code> to a protected customer location, set permissions to 600, and set the actual internal coordinator/TLS CA/role. Keep credentials out of the DSN and repository; use protected PGPASSFILE or approved secret injection.</p>
+<p>Set <code>ELTA_SOURCE_MODE=local</code>, <code>ELTA_DATASET=smoke</code>, loopback bind and write flags=no. Source the protected environment. The optional systemd service requires a separate protected KEY=value file without shell export lines; do not source that service file as shell code.</p>
+<h2>6. Install from local wheels only</h2>
+<p>Run <code>PYTHON=python3.11 bash scripts/setup.sh --offline</code> from the root. It first resolves compatible local wheels, then creates .venv and installs with --no-index, binary-only wheels and disabled pip version checks. --online is rejected. It does not change the OS, install Greenplum or use an external index. Pip with dry-run support is required; do not upgrade it from the internet onsite.</p>
+<p>Run <code>.venv/bin/python -B scripts/preflight.py</code>: checks DB version/role/PostGIS and local CSV headers/hashes. It does not check PXF in local mode. A missing live_tracks before bootstrap is informational; resolve other issues.</p>
+<h2>7. Prepare optional live table</h2>
+<p>Using an already installed supported psql and protected authentication, run <code>psql &quot;$ELTA_GP_DSN&quot; -v ON_ERROR_STOP=1 -f sql/01_bootstrap.sql</code> as the demo owner. The DSN must contain no password. This creates the reconstructed live_tracks table/index; no plpython or live stored procedures are required. If not showing the live writer, analytical loading can proceed without live bootstrap, but the live status route will not be ready.</p>
+<h2>8. Validate local data without a DB connection</h2>
+<p>Run <code>python3 -B scripts/load_local.py --scale smoke</code>. Default behavior is validation/plan ONLY and needs no third-party Python libraries. For complete checks of both datasets use <code>python3 -B scripts/verify_csv.py</code>. Ready-made files are under data/csv/{smoke,presentation}; do not extract or copy them to every Segment. The app decompresses and streams them from the app host via COPY FROM STDIN.</p>
+<p>The standard-library generator is <code>python3 -B scripts/generate_csv.py --scale smoke</code> (or presentation); it refuses to overwrite a populated dataset directory. Shipped files already exist, so regeneration is not an installation requirement.</p>
+<h2>9. Approve and execute the isolated demo</h2>
+<p>After DBA approval set ELTA_ENABLE_WRITES=yes and ELTA_ALLOW_RESET=yes in the protected environment, source it and restart/start with <code>bash scripts/start.sh</code>. Keep ELTA_ALLOW_MONITOR_CONTROL=no unless separately approved. Open http://127.0.0.1:8899/ locally, or use an approved SSH tunnel: <code>ssh -N -L 8899:127.0.0.1:8899 USER@APP_HOST</code>.</p>
+<p>Stage 1 loads 30 local CSV files into ordinary src_* source tables. Each DROP/CREATE/COPY is atomic per file; the entire dataset is not one transaction. Wait for job state done, not just HTTP 200. Stage 2 checks all local source row counts BEFORE replacing analytical tables, then materializes geography/geometry, indexes and statistics. It drops/reloads demo objects. Never target production/shared data.</p>
+<p>CLI alternative, with the API stopped: <code>.venv/bin/python -B scripts/load_local.py --scale smoke --apply --confirm-database elta_demo</code>. The same explicit write flags are required. Do not run CLI/API loaders concurrently; their locks are not cross-process.</p>
+<h2>10. Accept, then scale</h2>
+<p>Run <code>sql/02_acceptance.sql</code> and the presenter checks. Smoke: 8,000 track rows, 2,300 cooperative rows, 200 distinct tracks, 4 sensors, 3 zones. After acceptance set ELTA_DATASET=presentation and restart, then rerun both stages (CLI: --scale presentation). Larger dataset: 2,000,000 / 575,000 / 50,000, same 4 sensors and 3 zones. No upload to Amazon is performed.</p>
+<h2>11. Shutdown and handover</h2>
+<p>Stop the synthetic feed, finish/cancel demo-only jobs, stop/restart API with write flags=no, preserve sanitized evidence and record actual versions/configuration. Follow rollback instructions; no automated database/cluster/bucket deletion is supplied.</p>
+<h2>Optional separate S3-compatible/PXF demonstration</h2>
+<p>Only if approved and provisioned INSIDE the disconnected network: set ELTA_SOURCE_MODE=s3, configure bucket/PXF/internal HTTPS endpoint and trust. Use the original data/smoke or data/presentation Parquet objects and explicit scripts/upload_data.py workflow. PXF must be installed/registered on required hosts and use vendor-approved credentials/trust. This path adds dependencies and demonstrates federation; it is NOT the required local installation. Connected scripts/stage_wheels.sh is staging-only, requires ELTA_CONNECTED_STAGING=yes and must not run inside ELTA.</p></section><section dir='auto' id='doc4'><h1>Presenter runbook and acceptance — local mode</h1>
+<h2>Accurate story</h2>
+<p>Local fictitious CSV files are streamed into Greenplum source tables using COPY FROM STDIN, then materialized into spatial analytical tables. This demonstrates ingestion, MPP analytics, PostGIS queries and a separate synthetic live writer. It does NOT demonstrate PXF/S3 federation. Recordings/decks describe the historical S3 lab, not current target evidence.</p>
+<h2>Run order</h2>
+<p>1. Verify platform/media, target role/database, integrity checks, preflight and selected dataset; keep the offline deck/videos as fallback.</p>
+<p>2. Explicitly enable write/recreation flags after DBA approval. Use one API process, no concurrent CLI loaders.</p>
+<p>3. Optional Reset is destructive: stops writer, truncates live data, drops four analytical tables and the 30 active-mode source objects. Wait for done.</p>
+<p>4. Stage 1: <strong>Load Local Source Files</strong>. All 30 CSV files must load successfully. These are real src_* tables; no external objects are read.</p>
+<p>5. Stage 2: materialize into track_points / coop_points / zones / sensor_sites, enrich spatial types, create GiST indexes and analyze. Local track storage is heap with daily partitions. Wait for done.</p>
+<p>6. Zone incursion: inspect point/polygon intersections. Range/CPA: choose SNS-01..04, nearest tracks within 25 km. Correlation: ≤500 m and ≤120 seconds, background job with optimizer off and 10-minute query timeout. Do not promise recorded timings or exactly half unmatched.</p>
+<p>7. Optional Live: 20 locally generated synthetic observations approximately every 2 seconds, 15-minute retention. Bootstrap live_tracks first; Start/Stop is not S3 polling.</p>
+<p>8. Monitoring shows this owner/database/application only. Load-generation/cancellation controls remain disabled unless explicitly approved. Never cancel unrelated sessions.</p>
+<p>9. Stop feed and API or restore flags=no. Retain sanitized evidence.</p>
+<h2>Acceptance</h2>
+<p>For an optional psql-only query walkthrough after loading, use <code>sql/03_demo_queries.sql</code>. It is read-only, uses no external sources and should be run on smoke data first.</p>
+<p class='bullet'>• All source hashes/headers and deep CSV checks pass. Stage 1 completes all 30 ordinary local source tables.</p>
+<p class='bullet'>• Smoke: 8,000 track observations / 2,300 cooperative reports / 200 distinct tracks / 4 sensors / 3 zones.</p>
+<p class='bullet'>• Presentation: 2,000,000 / 575,000 / 50,000 / 4 / 3.</p>
+<p class='bullet'>• sql/02_acceptance.sql: expected counts, no invalid coordinates/geometries, spatial indexes present. Catalog index totals vary by partition implementation.</p>
+<p class='bullet'>• Zone/range return structured results; correlation matched+unmatched equals total. Timings/hardware are recorded from the actual customer test.</p>
+<p class='bullet'>• Live timestamp/count advances then stops after Stop. Bootstrap-missing live functions are not silently treated as available.</p>
+<p class='bullet'>• Disabled writes/header/origin checks yield 403; background contention yields 409. Cancellation is scoped to own demo sessions.</p>
+<h2>API</h2>
+<p>GET /api/health is process-only; /api/config reports actual mode/dataset. GET /api/inventory, /api/status, /api/job/&lt;id&gt;, /api/live/status, /api/monitor/activity.</p>
+<p>POST stage/reset/create_external/materialize/query and live routes retain the original API names for compatibility. In local mode <strong>/api/step/create_external loads local source tables</strong>, despite its historical route name. POST requires X-ELTA-Demo: approved, enabled server flags and appropriate origin. The custom header is acknowledgement, not authentication.</p>
+<p>Poll jobs to done/error. Do not confuse submission with completed data loading. Optional mode=s3 is separately documented; UI labels follow /api/config.</p></section><section dir='auto' id='doc5'><h1>Operations, security and rollback — disconnected deployment</h1>
+<h2>Boundaries</h2>
+<p>Bind API to 127.0.0.1; use an approved tunnel or separately secured authenticated gateway. This demo has no production authentication/TLS stack. No wildcard CORS; POST acknowledgement/origin/write flags are not substitutes for OS/network/role isolation.</p>
+<p>Dedicated elta_demo and non-admin owner only. Local mode requires no cloud settings; it validates source-file allowlist/headers/hashes and checks counts before analytic replacement. Each local source load is a transaction; the full 30-file load and materialization are NOT atomic. Stage errors can leave partial state; correct the issue and rerun on the isolated demo, not on customer data.</p>
+<p>One API process, one operator: in-memory jobs/locks/live writer do not coordinate across processes or survive restart. Do not run the CLI loader with the API active. DB connections use application_name=elta-demo, 10-second connect timeout, 10-minute statement timeout. Monitoring filters own DB/user/app; the application label alone is not an authorization boundary.</p>
+<p>Protect secrets/certificates outside the transferable kit, pass credentials through approved libpq/secret mechanisms, redact support logs and do not publish customer configuration/data to GitHub. All platform installs require the customer&#x27;s DBA/security process.</p>
+<h2>Strict offline installation</h2>
+<p>scripts/setup.sh accepts offline only. It resolves binary packages from offline/wheels, uses --no-index, disables pip version checks and rejects --online. It does not invoke yum/dnf/apt/npm/docker or download Python/OS/platform packages. Existing Python/pip/venv and compatible Linux x86-64 CPython 3.11 are prerequisites. Wrong target/missing wheel must fail, not use an internet fallback.</p>
+<p>Connected staging tools are separate and explicit opt-in. They are never a customer install step. Before transfer verify signatures/licenses and inventory of vendor/OS/runtime packages if those components are missing. Do not enable external repositories inside ELTA.</p>
+<p>The old Parquet/S3 assets are optional. PyArrow is unnecessary for CSV generation/verification/loading. Static presentations use local assets; historical references in pictures/recordings are not live network dependencies.</p>
 <h2>Troubleshooting</h2>
-<p class='bullet'>• API health succeeds but tables fail: health is process-only. Run read-only preflight; check DB route/TLS/auth and <code>live_tracks</code> bootstrap.</p>
-<p class='bullet'>• HTTP 403: disabled flags, missing custom header, or cross-origin request. Use the served dashboard; enable only the approved flags and restart.</p>
-<p class='bullet'>• HTTP 409: another background stage owns the process lock. Poll its job and wait.</p>
-<p class='bullet'>• PXF formatter/profile missing: DBA verifies the matching PXF installation/DB registration; do not swap PostgreSQL packages into Greenplum.</p>
-<p class='bullet'>• S3 read failure: verify exact bucket paths, endpoint, S3 policy, path-style configuration, every PXF host&#x27;s connectivity and its JVM CA trust. AWS CLI success from the laptop is not sufficient.</p>
-<p class='bullet'>• Parquet type mismatch: confirm matching generated files, PXF version and Parquet timestamp support. Start with smoke data. Do not mix World Cup data or both dataset versions.</p>
-<p class='bullet'>• <code>permission denied</code>: verify dedicated object ownership and release-specific external-table privileges. Do not change API user to gpadmin.</p>
-<p class='bullet'>• GiST/append-only/partition DDL errors: the recovered materialization SQL is version-sensitive, uses column-oriented zstd track tables and GiST indexes. Have the DBA check the <strong>actual Greenplum release&#x27;s</strong> support for this combination. Any approved storage/index adaptation must be re-tested and documented before claiming readiness.</p>
-<p class='bullet'>• Correlation too slow: stop/cancel only demo queries, lower dataset size or concurrency and inspect the plan with the DBA. Replicated cooperative data and overlapping synthetic paths can be expensive.</p>
-<p class='bullet'>• Live feed not growing: bootstrap table/permissions, inspect <code>/api/live/status</code> error, ensure only one API process and verify write flags.</p>
-<p class='bullet'>• Old embedded dashboard “View Script” snippets mention stored procedures: these are labeled historical examples. The shipped Python files are authoritative; kit live control uses no stored functions.</p>
-<h2>Shutdown and rollback</h2>
-<p>1. Stop the live feed and wait for it to stop. Finish/cancel outstanding demo-only database jobs using approved procedures.</p>
-<p>2. Ctrl-C the foreground API, or have the administrator stop its optional service. Close SSH tunnels.</p>
-<p>3. Return protected environment write flags to <code>no</code>.</p>
-<p>4. Retain logs, acceptance results and as-built settings without credentials.</p>
-<p>5. Remove the application venv/directory only if customer policy allows and no required logs are lost.</p>
-<p>6. The DBA may remove the <strong>entire dedicated demo database/role</strong> only after verifying target identity, ownership, dependencies and explicit customer approval. No automatic DROP DATABASE or cluster teardown script is supplied.</p>
-<p>7. Storage administrators may remove only the isolated synthetic objects/bucket after explicit approval. The uploader never deletes objects, and rollback is not implemented as a blanket S3 delete.</p>
-<p>Partial stages commit file-by-file. A failed load is not atomic; correct the issue and recreate/materialize the isolated demo tables rather than assuming a rollback occurred.</p></section><section id='doc6'><h1>Source and adaptation record</h1>
-<p>Prepared 2026-12-12 for customer installation preparation.</p>
-<h2>Recovered source</h2>
-<p class='bullet'>• API: lab airflow host <code>/home/terasky/elta_control_api.py</code>, recovered read-only over SSH. Embedded DB credentials were replaced <strong>before transfer to the kit</strong>. No original credential-bearing copy is included.</p>
-<p class='bullet'>• Browser control page: local ELTA project <code>elta_demo_dashboard.html</code>. Adapted to same-origin serving and labeled historical code examples.</p>
-<p class='bullet'>• Editable summary: <code>ELTA_TDI_Demo_Summary.pptx</code> from local Downloads; PDF from local ELTA project.</p>
-<p class='bullet'>• Offline presentation: complete <code>ELTA_TDI_deck_offline</code> directory, including slide images, architecture animation and scenario pages.</p>
-<p class='bullet'>• English video: <code>ELTA_TDI_Demo_Lab_—_English_narration_(haggai_voice).mp4</code>; Hebrew video: <code>ELTA_TDI_Demo_Summary_Hebrew.mp4</code>. Original local narration TXT/SRT files copied alongside.</p>
-<h2>Customer-kit adaptations</h2>
-<p class='bullet'>• Environment-driven DB/bucket/PXF server, explicit isolated database/role checks, loopback binding, same-origin dashboard, no wildcard CORS.</p>
-<p class='bullet'>• Mutations require an acknowledgement header and server write flag; recreation and monitor control have separate flags.</p>
-<p class='bullet'>• Background stages serialized per API process, default parallel load workers reduced from 8 to 2.</p>
-<p class='bullet'>• Query/connection timeouts and monitor listing/cancellation limited to demo role/database/application.</p>
-<p class='bullet'>• Original live-feed stored-function calls replaced with an explicitly reconstructed Python synthetic writer.</p>
-<h2>Newly authored</h2>
-<p>Install/preflight/upload/data-generation scripts, live bootstrap/acceptance SQL, environment/PXF/systemd templates, runbooks, manifests and test suite.</p>
-<p>Synthetic data is <strong>not a lab export</strong>, despite matching headline volumes. Generated coordinates/names are illustrative, not actual sensor placement or customer data. Historical dates are deliberately fixed to the recovered API&#x27;s 1–14 August 2026 partition contract.</p>
-<h2>Verification limits</h2>
-<p>The lab Greenplum endpoint refused TCP connections during research. No schema dump, original Parquet export, original live-function definitions, current database version verification or full end-to-end run was possible.</p>
-<p>The reference skill described GP 7.7.1/PostGIS 3.3.2 and other extensions; ELTA functionality needs PostGIS/PXF, not every unrelated lab extension/service.</p>
-<p>Decks/videos are historical presentation assets; embedded bucket names/endpoints or timing statements in recorded content are not live customer configuration. Review presentation content/classification with ELTA before use. No commercial proposal or installation SOW is redistributed.</p></section><section id='doc7'><h1>Validation record — 2026-12-12</h1>
+<p class='bullet'>• Health OK, DB fails: health is process-only; run preflight and check internal network, TLS/CA, protected authentication, dedicated role/database and PostGIS.</p>
+<p class='bullet'>• Local CSV checksum/header/path failure: use the full approved repo copy, check SHA256SUMS and dataset identity; do not bypass integrity checks.</p>
+<p class='bullet'>• Stage 2 source count failure: complete Stage 1 with the same selected dataset first; it intentionally checks before dropping analytics.</p>
+<p class='bullet'>• 403: write/recreation/monitor flags, acknowledgement header or origin. Restart after protected environment changes. Use the served dashboard, not file://.</p>
+<p class='bullet'>• 409: wait for the current background stage; do not start another loader process to bypass the lock.</p>
+<p class='bullet'>• COPY error: confirm UTF-8/header columns, owner rights, supported GP COPY syntax and complete files. Data flows over the DB connection, not through server-side file paths or COPY PROGRAM.</p>
+<p class='bullet'>• Partition/GiST DDL error: DBA checks exact GP/PostGIS version. Local mode uses heap storage; optional recovered S3 DDL uses column-oriented zstd and needs independent compatibility validation.</p>
+<p class='bullet'>• Correlation slow: lower dataset/concurrency, inspect plans with DBA, cancel only demo jobs. Replicated cooperative data and overlapping synthetic paths can be expensive.</p>
+<p class='bullet'>• Live not growing: bootstrap sql/01_bootstrap.sql, inspect /api/live/status error, writer flags and table ownership.</p>
+<p class='bullet'>• PXF errors in local mode: unexpected; verify ELTA_SOURCE_MODE=local. PXF troubleshooting only applies to separately enabled S3 mode.</p>
+<h2>Shutdown / rollback</h2>
+<p>Stop live writer; finish/cancel only approved demo DB jobs; stop API/CLI/tunnel; restore write flags=no. Preserve sanitized logs/acceptance/as-built evidence. No automatic cluster teardown, DROP DATABASE or S3 deletion script is provided. DBA removes dedicated demo objects/database/role only after explicit target/ownership/customer approval. System/platform package rollback follows vendor/customer procedure, not this application script.</p>
+<h2>Repeatable in-repo metadata</h2>
+<p>Use python3 -B scripts/build_transfer.py --metadata-only to regenerate handbook, inventory and checksums without an archive. This repository update does not modify previous external transfer ZIPs or any lab/customer system.</p></section><section dir='auto' id='doc6'><h1>Provenance and adaptation record</h1>
+<p>Original kit prepared 2026-12-12; disconnected/local-source update 2026-12-14.</p>
+<h2>Recovered assets</h2>
+<p>Lab ELTA control API recovered read-only; embedded DB credentials removed before the original transfer. Local ELTA dashboard, editable summary PowerPoint/PDF, complete 36-slide offline HTML deck, English/Hebrew recordings and narration were retained. No commercial proposal/customer secrets/live customer data are included.</p>
+<h2>Reconstructed assets</h2>
+<p>Original database was unavailable during initial packaging: no original data dump, live poller or stored-function exports. Parquet and now CSV/gzip files are reconstructed fictitious datasets; CSV is generated deterministically with Python standard library and follows the recovered column/date contract. These are not original lab results despite matching headline volumes.</p>
+<p>The Python live writer remains reconstructed; it is not S3/event-stream replication. The historical partition dates are deliberately fixed to 1–14 August 2026.</p>
+<h2>Disconnected path</h2>
+<p>Default local source, no mandatory bucket/PXF variables; ordinary src_* tables loaded by COPY FROM STDIN, followed by spatial materialization. CSV hashes/paths/headers/counts verified. Local track table uses heap storage with daily partitioning for its GiST-indexed demo; optional S3 path retains recovered storage SQL.</p>
+<p>Dashboard labels and script summaries reflect active mode. Optional S3/PXF route remains, not required. Offline-only setup uses bundled Python wheels; connected staging tool is separate and requires explicit opt-in.</p>
+<h2>Verification and scope</h2>
+<p>Only repository files are changed/published by this update. No lab/customer service, database, cloud resource or previous external transfer kit is modified, and no real database loading is performed. See VALIDATION.md for actual tests. Licensed platform/OS/Python/PostGIS installers remain separate prerequisites when missing; nothing fabricated is labeled as vendor media.</p>
+<p>Historical recordings/slides can mention AWS, lab counts/timings or endpoints; they are presentation history, not operational customer configuration or a claim that the local run used PXF.</p></section><section dir='auto' id='doc7'><h1>התקנה והרצה ברשת מנותקת — ELTA</h1>
+<p>עדכון: 14 בדצמבר 2026. המסלול המומלץ הוא <strong>קובצי CSV מקומיים → Greenplum + PostGIS</strong>, ללא Amazon, ‏S3, ‏PXF, ‏AWS CLI או שירות אינטרנט. אין צורך ב־PyArrow לטעינת קובצי CSV המוכנים.</p>
+<h2>האם צריך להעלות את הקבצים ישירות ל־Greenplum?</h2>
+<p>כן, במסלול זה. הקבצים נשארים במחשב שמפעיל את הדמו. התוכנה פותחת אותם, פורסת gzip בזיכרון ומזרימה נתונים בחיבור המסד באמצעות <code>COPY FROM STDIN</code>. ה־Coordinator מפזר את הנתונים ל־Segments. אין העתקה ידנית לכל Segment ואין דרישה לקריאת קבצים ממערכת הקבצים של שרת המסד.</p>
+<p>שלב 1 יוצר טבלאות מקור רגילות בשם <code>src_*</code> וטוען אליהן את הנתונים. אלה טבלאות אמיתיות, לא external tables. שלב 2 בונה מתוכן את טבלאות האנליטיקה, השדות המרחביים והאינדקסים. כך אפשר להציג קליטה ועיבוד, אך אין לטעון שהוצגה גישה ל־S3/PXF.</p>
+<h2>מה נמצא בריפו?</h2>
+<p class='bullet'>• קוד האפליקציה והדשבורד, סקריפטי התקנה ובדיקה, SQL ותבניות הגדרות.</p>
+<p class='bullet'>• קובצי מקור CSV דחוסים, מוכנים לטעינה: <code>data/csv/smoke</code> ו־<code>data/csv/presentation</code>.</p>
+<p class='bullet'>• מחולל נתונים מקומי <code>scripts/generate_csv.py</code>, המשתמש רק בספרייה הסטנדרטית של Python. הנתונים סינתטיים לחלוטין ואינם מידע מהלקוח או ייצוא המעבדה.</p>
+<p class='bullet'>• חבילות Python מקומיות להפעלת האפליקציה, עבור Linux x86-64 ו־CPython 3.11.</p>
+<p class='bullet'>• מצגות, PDF, דפי HTML ללא משאבי CDN וסרטוני הדגמה.</p>
+<p>אין בריפו חבילות התקנה מורשות של Greenplum, ‏PostGIS, מערכת הפעלה או Python. לא ניתן לייצר אותן מקוד הדמו. אם אינן מותקנות, צריך להשיג מראש את המדיה המאושרת והתלויות המדויקות ולכלול אותן בחבילת העברה נפרדת/מאגר פנימי מאושר. אין הבטחה להתקנה מאפס כל עוד הן חסרות.</p>
+<h2>מצב א׳ — Greenplum ו־PostGIS כבר מותקנים</h2>
+<p>לא מתקינים מחדש ולא משנים את ה־Cluster. ה־DBA בודק את גרסת Greenplum ואת נוכחות PostGIS במסד הדמו, מכין מסד ייעודי בשם <code>elta_demo</code> ותפקיד ייעודי שאינו מנהל. PostGIS חייב להיות זמין במסד הזה — התקנת הקבצים בשרת בלבד אינה מספיקה.</p>
+<p>בדיקות לדוגמה: <code>SELECT version();</code>, ‏<code>SELECT extname, extversion FROM pg_extension;</code>, ‏<code>SELECT PostGIS_Full_Version();</code>. אם PostGIS אינו פעיל במסד הדמו אבל החבילה המתאימה כבר מותקנת, ה־DBA מפעיל אותה לפי הוראות הגרסה; אין צורך להוריד אותה שוב.</p>
+<h2>מצב ב׳ — Greenplum מותקן, PostGIS אינו מותקן</h2>
+<p>PostGIS היא הרחבה שמוסיפה טיפוסי geometry/geography ופונקציות מרחק, חיתוך וטווח. היא נדרשת לשאילתות הגיאוגרפיות בדמו, גם בלי S3.</p>
+<p>1. מזהים במדויק את גרסת Greenplum, מערכת ההפעלה והארכיטקטורה.</p>
+<p>2. בסביבת הכנה מאושרת, משיגים חבילת PostGIS התואמת למוצר ולגרסה וכל תלויות מערכת ההפעלה, עם הוראות ספק, בדיקות חתימה ורישוי. חבילת PostgreSQL רגילה אינה בהכרח תואמת ל־Greenplum.</p>
+<p>3. מעבירים את המדיה בתהליך אבטחת המידע של הלקוח.</p>
+<p>4. ה־DBA מתקין את החבילה על כל השרתים הנדרשים לפי מדריך הספק. כלי ההתקנה חייבים להשתמש רק במדיה מקומית או במאגר פנימי; אין להריץ פקודה שמפעילה מאגר אינטרנט. עבור RPM, יש לפתור את כל התלויות מראש; <code>rpm -Uvh</code> לבדו אינו מבטיח זאת.</p>
+<p>5. מפעילים את ההרחבה במסד <code>elta_demo</code> לפי הגרסה, לדוגמה <code>CREATE EXTENSION postgis;</code> רק כאשר זו הפעולה הנתמכת והחבילה כבר מותקנת. בודקים <code>PostGIS_Full_Version()</code>.</p>
+<p>אין לבצע פעולות מנהל אלה באמצעות משתמש האפליקציה.</p>
+<h2>מצב ג׳ — Greenplum אינו מותקן</h2>
+<p>Greenplum הוא מסד נתונים אנליטי מבוזר מסוג MPP: ‏Coordinator מנהל שאילתות, וה־Segments מאחסנים ומעבדים נתונים במקביל. הוא אינו תיקיית קבצים או ספריית Python.</p>
+<p>נדרשת הקמת התשתית בנפרד: בחירת גרסה ורישוי, טופולוגיית שרתים, נפחי אחסון, OS נתמך, משתמשי שירות, תקשורת פנימית, DNS/NTP, הגדרות מערכת, חבילות Greenplum, תלויות ו־PostGIS תואם. מכינים את כל המדיה מראש ומתקינים בסביבה המנותקת לפי המדריך של הגרסה המאושרת. OVA של Controller אינו תחליף אוטומטי ל־Cluster עובד.</p>
+<p>לאחר שה־DBA מאשר שה־Cluster תקין וש־PostGIS פעיל במסד הדמו, ממשיכים למסלול א׳. קוד הדמו לא מתקין Cluster ולא פונה לשירותי רישוי/הורדה בזמן ההרצה.</p>
+<h2>התקנת הדמו לאחר הכנת התשתית</h2>
+<p>1. מורידים/מעתיקים את הריפו בסביבת הכנה מאושרת, בודקים אותו ומעבירים את כל תוכנו פנימה. אין צורך ב־Git או בגישה ל־GitHub בצד המנותק; אפשר להעביר עותק קבצים. אין דרישה ליצור ZIP חדש בסביבת העבודה הנוכחית.</p>
+<p>2. מוודאים Linux x86-64, ‏CPython 3.11, ‏venv ו־pip. גרסה או ארכיטקטורה אחרת מחייבות חבילות תואמות שהוכנו מראש. אם Python אינו מותקן, משיגים גם אותו ואת תלויותיו לפני הניתוק.</p>
+<p>3. מתוך שורש הריפו: <code>sha256sum -c SHA256SUMS</code>.</p>
+<p>4. התקנת האפליקציה: <code>PYTHON=python3.11 bash scripts/setup.sh --offline</code>. הסקריפט משתמש רק בתיקיית ה־wheels שבריפו, עם <code>--no-index</code> וללא בדיקת עדכונים. הוא לא מתקין חבילות OS ולא מפעיל מאגר אינטרנט.</p>
+<p>5. מכינים תצורה מוגנת מתוך <code>config/customer.env.example</code>, עם כתובת Greenplum פנימית, CA מקומי, משתמש ייעודי, <code>ELTA_SOURCE_MODE=local</code> ו־<code>ELTA_DATASET=smoke</code>. אין לשמור סיסמה בריפו או ב־DSN; משתמשים בקובץ libpq מוגן או בהזרקה מאושרת.</p>
+<p>6. טוענים את משתני הסביבה המוגנים ומריצים <code>.venv/bin/python -B scripts/preflight.py</code>. הבדיקה אינה משנה את המסד ואינה בודקת PXF במסלול המקומי.</p>
+<p>7. מכינים את טבלת ה־Live באמצעות <code>sql/01_bootstrap.sql</code> לפי ההוראות באנגלית; נדרש לקוח psql נתמך שכבר מותקן, אם משתמשים במסלול SQL הזה.</p>
+<p>8. לאימות קבצים בלבד, ללא חיבור למסד: <code>python3 -B scripts/load_local.py --scale smoke</code>.</p>
+<p>9. לאחר אישור DBA בלבד, מפעילים את דגלי הכתיבה והחלפת הטבלאות (<code>ELTA_ENABLE_WRITES=yes</code>, ‏<code>ELTA_ALLOW_RESET=yes</code>). מפעילים <code>bash scripts/start.sh</code>, נכנסים לדשבורד ב־localhost ומבצעים Stage 1 ולאחר הצלחתו Stage 2.</p>
+<p>10. חלופה ללא דשבורד בזמן הטעינה: עוצרים את שרת ה־API, ואז <code>.venv/bin/python -B scripts/load_local.py --scale smoke --apply --confirm-database elta_demo</code>. הפעולה מחליפה טבלאות דמו בלבד; לא להריץ במקביל ל־API או לטעינה אחרת.</p>
+<p>11. מבצעים בדיקות קבלה. רק לאחר הצלחת smoke עוברים ל־<code>ELTA_DATASET=presentation</code>, מפעילים מחדש וטוענים את שני השלבים. ב־CLI משתמשים ב־<code>--scale presentation</code>.</p>
+<h2>מה חייב להיות מקומי ומה עדיין משתמש ברשת?</h2>
+<p>כל הקוד, קובצי הדמו ותלויות ה־Python למסלול הנתמך נמצאים בריפו. נדרשת רק התקשורת הפנימית המאושרת בין הדפדפן/API ל־Greenplum ובתוך ה־Cluster. המונח ״ללא אינטרנט״ אינו אומר ללא תקשורת פנימית למסד.</p>
+<p>אין במסלול המקומי התקנת npm, משיכת Docker image, קריאת CDN, הורדת pip, ‏AWS או גישה ל־GitHub. כלי <code>scripts/stage_wheels.sh</code> מיועד להכנה מחוברת בלבד, נעול בדגל מפורש ואינו שלב התקנה אצל ELTA.</p>
+<p>אם צריך להציג דווקא גישה לאחסון אובייקטים, אפשר להכין בנפרד S3-compatible פנימי ו־PXF בתוך הרשת המנותקת. זה מסלול אופציונלי עם תלויות נוספות, לא חובה לדמו הגיאוגרפי.</p>
+<h2>מגבלות בדיקה</h2>
+<p>קובצי המקור ומסלולי הקוד נבדקים מקומית. לא בוצעה במסגרת עדכון הריפו התקנה או טעינה אצל הלקוח, שינוי במעבדה או בדיקת Greenplum אמיתית. אין להסיק מבדיקות דמה שהגרסה, הביצועים או התאימות אצל הלקוח אושרו.</p></section><section dir='auto' id='doc8'><h1>Validation record — disconnected update, 2026-12-14</h1>
 <h2>Executed successfully</h2>
-<p class='bullet'>• <strong>18 automated tests</strong> using Flask test client / unittest on macOS ARM, CPython 3.12, Flask 3.1.2, psycopg2-binary 2.9.10. No live DB needed; all database actions mocked or forbidden during these tests.</p>
-<p class='bullet'>• Python source AST parsing, Bash syntax checks, inline JavaScript <code>node --check</code> (3 blocks) and PXF template XML parsing.</p>
-<p class='bullet'>• All 36 deck slide-manifest references exist, all local HTML resource links resolve, and no external resource references were found in the offline deck HTML.</p>
-<p class='bullet'>• Deep reading of all 60 Parquet files, exact manifest row counts, distinct track counts, coordinate bounds, per-file date/partition agreement and nonempty daily objects.</p>
-<p class='bullet'>• Smoke: 8,000 track points / 2,300 cooperative reports / 200 tracks / 4 sensors / 3 zones.</p>
-<p class='bullet'>• Presentation: 2,000,000 track points / 575,000 cooperative reports / 50,000 tracks / 4 sensors / 3 zones.</p>
-<p class='bullet'>• Operational app/scripts/config/SQL contain no original lab IP prefix. Dashboard requests use the API origin.</p>
-<p class='bullet'>• Selected credential-pattern screening of text and PPTX XML found no matches for AWS key IDs, private-key headers, quoted password/secret assignments or password-bearing PostgreSQL URLs. This is a pattern screen, <strong>not</strong> a comprehensive security review; it does not interpret audio or images.</p>
-<p class='bullet'>• Nine offline wheels staged for Linux x86-64 CPython 3.11, including app and data-generator dependencies. A pip dry-run with <code>--no-index</code>, explicit target-platform/Python flags and <code>--ignore-installed</code> resolved all nine packages successfully using only the bundled wheelhouse.</p>
-<h2>Adaptations and issues encountered</h2>
-<p>The Mac&#x27;s default Python was 3.14; the pinned psycopg2 2.9.10 had no matching wheel and source compilation failed due to unavailable OpenSSL linker configuration. No system Python packages were changed. Validation moved to an isolated CPython 3.12 venv and passed. The documented customer baseline remains <strong>CPython 3.11 on Linux x86-64</strong>, not Python 3.14.</p>
-<p>The source app used Flask 2.2.5 in its shared Airflow venv. This kit instead declares Flask 3.1.2 and locally tests the recovered/adapted routes on that baseline.</p>
+<p class='bullet'>• <strong>38 automated tests</strong> on the existing isolated macOS ARM / CPython 3.12 environment, Flask 3.1.2 and psycopg2-binary 2.9.10. No new external environment/package installation was performed during this update.</p>
+<p class='bullet'>• Local API import/startup without S3/AWS/source-mode settings; default local config and CSV inventory; optional S3 Parquet inventory preserved.</p>
+<p class='bullet'>• All 30 local COPY calls exercised with mocked DB connections while reading the actual smoke CSV streams. Explicit file counts, closure and error/transaction-context paths checked. This is <strong>not a real Greenplum COPY test</strong>.</p>
+<p class='bullet'>• Corrupt hash/manifest path/invalid scale rejected before DB mutation; incomplete source stage rejected before analytical DROP statements; local reset uses TABLE rather than EXTERNAL TABLE DDL.</p>
+<p class='bullet'>• Offline setup rejects --online before invoking pip. Connected wheel staging rejects execution without explicit opt-in. Setup source uses no-index, binary-only resolution and disabled pip version checks. Local preflight does not query PXF capabilities.</p>
+<p class='bullet'>• Local CLI plan works without DB credentials or site-packages; --apply without confirmation fails before application/DB import.</p>
+<p class='bullet'>• Deep validation of all <strong>60 CSV/gzip files</strong>: hashes, headers, actual row counts, coordinates, per-day dates and distinct track counts.</p>
+<p class='bullet'>• Smoke: 8,000 track observations / 2,300 cooperative reports / 200 distinct tracks / 4 sensors / 3 zones.</p>
+<p class='bullet'>• Presentation: 2,000,000 / 575,000 / 50,000 / 4 / 3.</p>
+<p class='bullet'>• Python AST, Bash syntax, every inline JavaScript block and Git whitespace checks passed. No browser rendering claim is made.</p>
+<p class='bullet'>• 36 deck slide references resolve; UI/deck HTML has no external resource references; Markdown links resolve. Historical images/recordings may still describe AWS/lab content.</p>
+<p class='bullet'>• Selected credential-pattern screening of repository text and PPTX XML found no AWS key IDs, private-key headers, quoted password/secret assignments or password-bearing PostgreSQL URLs. This is not exhaustive security review and does not interpret audio/images.</p>
+<h2>Previously prepared, unchanged dependencies</h2>
+<p>Nine local wheels target Linux x86-64 CPython 3.11, including optional PyArrow. Initial packaging resolved all nine via pip dry-run/no-index with target-platform flags. The default local path uses Flask/psycopg2 and transitive wheels only; CSV generator/validator needs only Python standard library. Python 3.14 is not supported by the pinned psycopg2 wheel baseline.</p>
 <h2>Not executed / not claimed</h2>
-<p class='bullet'>• Greenplum/PXF/PostGIS end-to-end installation or execution: source database refused connections.</p>
-<p class='bullet'>• Real S3 uploads, customer bucket provisioning, query runs, reset/materialization or live feed against a real DB.</p>
-<p class='bullet'>• Linux-native runtime test or installation on a matching air-gapped target. Wheel staging/resolution is not that test.</p>
-<p class='bullet'>• Browser rendering, visual regression or interactive slideshow playback; resource and JavaScript checks are static.</p>
-<p class='bullet'>• Customer licensing, security approval, capacity/performance acceptance or vendor compatibility certification.</p>
-<h2>Repeat the checks</h2>
-<p>From the kit root after app setup: <code>.venv/bin/python -B -m unittest discover -s tests -v</code>.</p>
-<p>After installing data requirements: <code>.venv/bin/python -B scripts/verify_data.py</code>.</p>
-<p>Transfer integrity: <code>sha256sum -c SHA256SUMS</code> (or macOS <code>shasum -a 256 -c SHA256SUMS</code>).</p>
-<p><code>scripts/build_transfer.py</code> regenerates the printable handbook, inventory/checksums and ZIP, and checks archive CRC integrity. Rebuilding an archive requires a new output filename so an existing transfer is not silently overwritten.</p></section></body></html>
+<p class='bullet'>• No actual Greenplum/PXF/PostGIS installation, live DB COPY/materialization/query/reset, S3 upload or customer/lab mutation.</p>
+<p class='bullet'>• No matching Linux-native runtime or clean OS-level network-disabled target installation. Static flags/mocked tests are not that certification.</p>
+<p class='bullet'>• No vendor entitlement/media completeness, actual customer OS/CPU/Python compatibility, performance or security/classification sign-off.</p>
+<p class='bullet'>• No changes to prior external ZIPs, lab hosts/services, customer environment or system configuration. Only this repository is updated/published.</p>
+<h2>Repeat safely</h2>
+<p>From repo root after app setup: <code>.venv/bin/python -B -m unittest discover -s tests -v</code>.</p>
+<p>Without third-party libraries or DB: <code>python3 -B scripts/verify_csv.py</code> and <code>python3 -B scripts/load_local.py --scale smoke</code>.</p>
+<p><code>python3 -B scripts/build_transfer.py --metadata-only</code> regenerates in-repo HTML/inventory/checksums, without creating an outside ZIP. Verify with <code>sha256sum -c SHA256SUMS</code> (macOS shasum -a 256 -c SHA256SUMS).</p>
+<p>Full customer acceptance requires the target inventory and preinstalled platform or separately supplied matching offline vendor/OS/runtime media as listed in offline/PLATFORM_MEDIA_REQUIRED.json.</p></section></body></html>

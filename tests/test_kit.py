@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "app"))
 # Fixed test target is fictional. No connection occurs in this test suite.
 os.environ["ELTA_GP_DSN"] = "host=invalid.example dbname=elta_demo user=elta_demo"
 os.environ["ELTA_S3_BUCKET"] = "elta-test"
+os.environ["ELTA_SOURCE_MODE"] = "local"
 api = importlib.import_module("elta_control_api")
 
 

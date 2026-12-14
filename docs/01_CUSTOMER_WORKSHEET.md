@@ -1,39 +1,29 @@
-# Customer readiness worksheet
-Complete these fields with ELTA before installation; do not put passwords here.
-## Ownership and approvals
-- Customer technical owner / DBA / storage / network / security contacts: TBD
-- Approved POC scope and acceptance owner: TBD
-- Maintenance/demo window, transfer method and scanning approval: TBD
-- Internet restricted or fully air-gapped? Approved dependency-staging route: TBD
-- OS / CPU architecture / Python version: proposed Linux x86-64, CPython 3.11; confirm.
-## Platform
-- Licensed TDI and Greenplum versions/builds and vendor deployment guide: TBD
-- Coordinator/standby/segment inventory, sizing, storage policy and headroom: TBD
-- Vendor-approved PXF version, deployment topology, config directory and Java truststore: TBD
-- PostGIS package version, extension schema and GiST support: TBD
-- Database hostname/port: TBD / 5432
-- Database: `elta_demo` (dedicated, newly created)
-- Non-admin object owner: `elta_demo` or customer-approved dedicated name
-- SSL mode / CA / certificate hostname / credential delivery: TBD
-- DBA approval for demo owner DDL, PXF external-table creation, PostGIS execution and own-session cancellation: TBD
-## Object storage
-- Product/version and S3-compatible endpoint: TBD
-- Dedicated existing bucket: proposed `elta-demo`
-- TLS CA/certificate hostname and path-style compatibility: TBD
-- App/staging uploader profile: TBD; no credentials in this worksheet.
-- PXF credential provider/secret delivery on every participating host: TBD
-- Policy: PXF read/list only; uploader put/list only as approved; no blanket admin/delete rights.
-- Select exactly one dataset per bucket root: smoke OR presentation. They use the same 30 keys.
-## Network flows
-- Presenter browser → local SSH tunnel: TCP 8899, loopback only.
-- Presenter → approved bastion/app host: SSH 22, if using the recommended tunnel.
-- API host → Greenplum coordinator: TCP 5432 or approved configured port.
-- Greenplum/PXF hosts → object endpoint: HTTPS 443 or actual configured port.
-- Staging/uploader host → object endpoint: same HTTPS endpoint.
-- Greenplum cluster internode ports and PXF service ports: use the approved vendor topology/firewall matrix; do not assume only 5432 is sufficient.
-- DNS/NTP/PKI/identity/dependency mirror: customer-approved ports/endpoints.
-No Airflow, RabbitMQ, OpenMetadata or OpenSearch is required by this ELTA demo application. Those belonged to other lab demos.
-## Capacity
-Record CPU/RAM/disk for app host and Greenplum segments and measure a smoke load. The application uses 2 concurrent loads by default, configurable up to 8. Native geospatial columns, GiST indexes, replication of cooperative data and temporary query space can exceed compressed Parquet size substantially. Replication increases storage on every segment. Do not size from MP4 or Parquet size alone; have the DBA approve presentation-scale capacity.
+# Disconnected customer readiness worksheet
+Complete with ELTA; do not enter passwords.
+## Owners and scope
+- Customer DBA/platform/network/security contacts and acceptance owner: TBD
+- Approved transfer/scanning route, maintenance window and POC scope: TBD
+- Existing Greenplum? Version/build/topology/health: TBD
+- Existing PostGIS? Matching package on required hosts and active in elta_demo: TBD
+- Actual OS/release/CPU, glibc and Python/venv/pip versions: TBD
+- Missing-media inventory and customer signature/license approval: see offline/PLATFORM_MEDIA_REQUIRED.json
+## Database and runtime
+- Dedicated database: elta_demo; dedicated non-admin object owner: TBD
+- Coordinator hostname/port, internal DNS/NTP/PKI and server CA file: TBD
+- Protected libpq passfile/secret-delivery method: TBD
+- Approved app host and browser/tunnel access: TBD
+- Expected baseline: Linux x86-64 CPython 3.11; matching app wheels already bundled
+- PostGIS in public-visible search path, heap/partition/GiST support and demo DDL rights: DBA to verify
+## Local data mode
+ELTA_SOURCE_MODE=local, initially ELTA_DATASET=smoke. No bucket/PXF/AWS settings needed. Thirty CSV files become ordinary src_* tables. They consume DB storage in addition to analytical tables. Approve disk/index/temporary-query headroom before presentation-scale loading.
+## Network flows — internal only
+- Browser to local API/tunnel: loopback TCP 8899.
+- Presenter to approved bastion/app host: SSH 22 if tunneling.
+- API/loader to coordinator: internal TCP 5432 or approved configured port.
+- Greenplum cluster inter-node flows: vendor topology/firewall matrix, not just 5432.
+- Approved internal DNS/NTP/PKI/identity services as required by platform policy.
+No internet destinations are required by local ingestion or the offline UI. No Airflow/RabbitMQ/OpenMetadata/OpenSearch is required.
+## Optional storage path only
+If separately demonstrating object storage, identify INTERNAL S3-compatible endpoint, bucket, matching PXF build, credentials/policy and JVM CA trust on every required host. This is not needed for local CSV.
 ## Go/no-go
-Do not enable writes until the customer confirms the dedicated database, object ownership, bucket isolation, network/TLS, packages, backup/rollback expectations and demo window. Obtain sign-off after smoke acceptance before loading the larger dataset.
+Sign off platform/media inventory, dedicated DB, target-wheel compatibility, network/TLS and smoke acceptance before enabling larger loads. Do not activate external repositories to repair missing dependencies inside ELTA.

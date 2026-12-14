@@ -44,24 +44,26 @@ def files():
                   and ".venv" not in p.parts and p.name != ".DS_Store"
                   and not p.is_symlink() and ".git" not in p.parts
                   and p.name not in (".env", ".pgpass", "customer.env")
-                  and p.suffix not in (".pyc", ".log", ".env", ".pem", ".key"))
+                  and p.suffix not in (".pyc", ".log", ".env", ".pem", ".key", ".p12", ".pfx"))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path,
                         default=ROOT.parent / f"{ROOT.name}.zip")
+    parser.add_argument("--metadata-only", action="store_true",
+                        help="Update HTML, manifest and checksums in the repo; do not create an archive")
     a = parser.parse_args()
-    if a.output.exists():
+    if not a.metadata_only and a.output.exists():
         parser.error("Archive already exists; choose a new output filename")
-    if a.output.resolve().is_relative_to(ROOT.resolve()):
+    if not a.metadata_only and a.output.resolve().is_relative_to(ROOT.resolve()):
         parser.error("Archive must be outside the kit directory")
     docs = [ROOT / "START_HERE.md"] + sorted((ROOT / "docs").glob("*.md"))
     style = """body{font:16px/1.6 system-ui,sans-serif;max-width:1100px;margin:40px auto;padding:0 24px;color:#182b49}
     h1,h2{color:#154b78}code{background:#eef2f6;padding:2px 4px;overflow-wrap:anywhere}
     section{border-top:2px solid #d5dfe9;margin-top:36px;padding-top:12px}
     .bullet{margin-left:18px}a{color:#075b99}@media print{section{break-before:page}nav{display:none}}"""
-    sections = "".join(f"<section id='doc{i}'>{render(p)}</section>" for i, p in enumerate(docs))
+    sections = "".join(f"<section dir='auto' id='doc{i}'>{render(p)}</section>" for i, p in enumerate(docs))
     nav = "<nav>" + " | ".join(f"<a href='#doc{i}'>{html.escape(p.stem)}</a>"
                                for i, p in enumerate(docs)) + "</nav>"
     handbook = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
@@ -72,8 +74,9 @@ def main():
     landing = """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>ELTA TDI Customer Kit</title><style>body{font:18px/1.7 system-ui;max-width:900px;margin:60px auto;padding:24px;color:#183452}a{color:#075b99}</style>
 <h1>ELTA TDI — Customer Kit</h1>
-<p>Prepared 12 December 2026 · Synthetic geospatial demo · Customer integration pending</p>
+<p>Updated 14 December 2026 · Local CSV → Greenplum · No external services required by the local demo</p>
 <ol>
+<li><a href="docs/06_AIRGAP_HE.md">מדריך התקנה לסביבה מנותקת — עברית (also included in the handbook)</a></li>
 <li><a href="INSTALLATION_HANDBOOK.html">Installation &amp; handover handbook — start here (printable)</a></li>
 <li><a href="presentations/offline-deck/index.html">Interactive offline presentation — 36 slides</a></li>
 <li><a href="presentations/ELTA_TDI_Demo_Summary.pptx">Editable PowerPoint</a></li>
@@ -81,14 +84,14 @@ def main():
 <li><a href="media/ELTA_Demo_English.mp4">English demo video</a></li>
 <li><a href="media/ELTA_Demo_Hebrew.mp4">Hebrew demo video</a></li>
 </ol>
-<p><strong>Not a turnkey appliance:</strong> licensed platform media and customer configuration are separate.
+<p><strong>Platform must be present:</strong> licensed platform media and customer configuration are separate.
 Original DB export was unavailable; data and live writer are explicitly reconstructed.
 Read readiness/gaps before travel. The live dashboard must be served by the application, not opened as a local file.</p></html>"""
     (ROOT / "OPEN_KIT.html").write_text(landing)
     content = [p for p in files() if p.name not in ("MANIFEST.json", "SHA256SUMS")]
     entries = [{"path": p.relative_to(ROOT).as_posix(), "bytes": p.stat().st_size,
                 "sha256": digest(p)} for p in content]
-    manifest = {"kit": ROOT.name, "prepared": "2026-12-12",
+    manifest = {"kit": ROOT.name, "prepared": "2026-12-14",
                 "status": "customer integration pending; reconstructed data/live feed",
                 "offline_wheel_target": "Linux x86-64 CPython 3.11",
                 "files": entries}
@@ -96,6 +99,10 @@ Read readiness/gaps before travel. The live dashboard must be served by the appl
     checksum_files = content + [ROOT / "MANIFEST.json"]
     (ROOT / "SHA256SUMS").write_text("".join(
         f"{digest(p)}  {p.relative_to(ROOT).as_posix()}\n" for p in sorted(checksum_files)))
+    if a.metadata_only:
+        print(json.dumps({"metadata_only": True, "files": len(files()),
+                          "scope": "repository files only; no ZIP created"}, indent=2))
+        return
     with zipfile.ZipFile(a.output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in files():
             compression = zipfile.ZIP_STORED if p.suffix in (".mp4", ".whl", ".parquet") else zipfile.ZIP_DEFLATED

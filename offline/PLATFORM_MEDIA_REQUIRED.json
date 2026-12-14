@@ -1,0 +1,14 @@
+{
+  "purpose": "Explicit prerequisite inventory; these vendor/OS artifacts are NOT bundled",
+  "if_already_installed": "Verify matching versions and PostGIS activation in elta_demo; do not reinstall",
+  "unknown_target_fields": ["OS and release", "CPU architecture", "Greenplum version", "PostGIS version", "Python version"],
+  "required_when_missing": [
+    {"component": "Greenplum", "status": "not_bundled", "source": "Customer-authorized vendor media and entitlement", "dependencies": "Complete supported OS dependencies and version-specific installation guide"},
+    {"component": "PostGIS for Greenplum", "status": "not_bundled", "source": "Vendor-supported build matching Greenplum, OS and architecture", "dependencies": "All matching extension/runtime packages for required cluster hosts"},
+    {"component": "OS and CPython 3.11 with venv/pip", "status": "not_bundled", "source": "Customer-approved offline OS/application media", "dependencies": "Complete local dependency closure; no external package repositories"},
+    {"component": "Supported psql client", "status": "not_bundled", "source": "Installed Greenplum client tools or approved offline client package", "dependencies": "Required only when executing the supplied psql scripts"}
+  ],
+  "bundled": ["Application source", "Local synthetic CSV datasets and generator", "Linux x86-64 CPython 3.11 Python wheels", "SQL, configuration templates and instructions", "Offline presentations and recordings"],
+  "not_required_in_local_mode": ["Amazon", "S3", "PXF", "AWS CLI", "PyArrow", "Docker", "npm", "CDN access"],
+  "airgap_certification": "Pending exact target inventory, approved platform media if needed, and isolated target acceptance"
+}

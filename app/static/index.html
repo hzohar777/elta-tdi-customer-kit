@@ -107,7 +107,7 @@
 </style>
 </head>
 <body>
-<div style="padding:12px;background:#684700;color:white">CUSTOMER KIT: synthetic replacement data and live-feed implementation. Writes disabled by default. Embedded View Script examples are historical lab illustrations; app/*.py is authoritative. Recorded deck timings do not apply.</div>
+<div style="padding:12px;background:#684700;color:white">CUSTOMER KIT: synthetic replacement data and live-feed implementation. Writes disabled by default. Local mode uses only bundled CSV files and Greenplum/PostGIS. Script summaries are illustrative; app/*.py is authoritative. Recorded deck timings do not apply.</div>
 
 <header>
   <h1>ELTA TDI — Live Demo Control Center</h1>
@@ -115,7 +115,7 @@
 </header>
 
 <div class="reset-bar">
-  <div class="lbl"><b>🧨 Initialize Demo</b>Drops every native &amp; external table, truncates <code class="api">live_tracks</code>, and stops the live feed — a true clean slate for a fresh run-through.</div>
+  <div class="lbl"><b>🧨 Initialize Demo</b>Drops the analytical and active-source demo tables, truncates <code class="api">live_tracks</code>, and stops the live feed — a true clean slate for a fresh run-through.</div>
   <button class="danger" id="btnReset">Initialize / Reset Everything</button>
   <button class="ghost scriptBtn" onclick="showScript('reset')">View Script</button>
   <span class="msg" id="msgReset"></span>
@@ -130,10 +130,10 @@
 </section>
 
 <section>
-  <h2>Stage 1 · PXF External Tables <span style="color:var(--s3);font-weight:400;font-size:12px;">(S3 → Greenplum, metadata only, configurable parallelism)</span></h2>
-  <p class="sub">Reads all 30 S3 objects through PXF and counts rows — nothing is copied into Greenplum at this stage.</p>
+  <h2 id="sourceTitle">Stage 1 · Local CSV → Greenplum</h2>
+  <p class="sub" id="sourceDescription">Loads 30 bundled CSV files into source tables via COPY FROM STDIN. No S3 or PXF.</p>
   <div class="row">
-    <button class="primary" id="btnExternal">Create / Refresh External Tables</button>
+    <button class="primary" id="btnExternal">Load Local Source Files</button>
     <button class="ghost scriptBtn" onclick="showScript('external')">View Script</button>
     <span class="msg" id="msgExternal"></span>
   </div>
@@ -177,7 +177,7 @@
 
     <div class="qcard">
       <h3>🔍 Correlation <button class="ghost scriptBtn" onclick="showScript('corr')">View Script</button></h3>
-      <div class="row"><button id="btnCorr">Run (~2 min)</button><span id="badgeCorr"></span></div>
+      <div class="row"><button id="btnCorr">Run correlation</button><span id="badgeCorr"></span></div>
       <div id="resultCorr" class="result-empty">No run yet.</div>
     </div>
 
@@ -242,239 +242,14 @@ async function api(path, opts) {
 
 // ---------- Script viewer ----------
 const SCRIPTS = {
-  reset: { title: 'Initialize / Reset Everything', lang: 'python · elta_control_api.py',
-    note: 'Route: POST /api/step/reset — stops the live feed, truncates live_tracks, drops the 4 native tables, then drops all 30 PXF external tables.',
-    code: `def _reset_job(job_id):
-    try:
-        c = db(); c.autocommit = True; cur = c.cursor()
-
-        emit(job_id, {"id": "live_feed", "status": "running"})
-        t0 = time.time()
-        try:
-            cur.execute("SELECT stop_live_feed()")
-            msg = cur.fetchone()[0]
-        except Exception as e:
-            c.rollback()
-            msg = f"skipped ({e})"
-        emit(job_id, {"id": "live_feed", "status": "done", "rows": msg,
-                      "seconds": round(time.time() - t0, 1)})
-
-        emit(job_id, {"id": "live_tracks", "status": "running"})
-        cur.execute("TRUNCATE TABLE live_tracks")
-        emit(job_id, {"id": "live_tracks", "status": "done"})
-
-        for t in ["track_points", "coop_points", "zones", "sensor_sites"]:
-            emit(job_id, {"id": t, "status": "running"})
-            cur.execute(f"DROP TABLE IF EXISTS {t}")
-            emit(job_id, {"id": t, "status": "done"})
-
-        # ext_sensor_sites, ext_zones, ext_tracks_<14 days>, ext_coop_<14 days>
-        for name in _ext_table_names():
-            box_id = f"drop_{name}"
-            emit(job_id, {"id": box_id, "status": "running"})
-            cur.execute(f"DROP EXTERNAL TABLE IF EXISTS {name}")
-            emit(job_id, {"id": box_id, "status": "done"})
-
-        c.close()
-        finish(job_id, result={"message": "Full reset complete."})
-    except Exception as e:
-        finish(job_id, error=str(e))
-
-
-@app.route("/api/step/reset", methods=["POST"])
-def step_reset():
-    return jsonify({"job_id": run_bg(_reset_job)})` },
-
-  external: { title: 'Stage 1 · Create External Tables', lang: 'python + sql · elta_control_api.py',
-    note: 'Route: POST /api/step/create_external — 30 PXF reads across an configurable thread pool.',
-    code: `def _create_one_external(job_id, box_id, name, cols, path):
-    try:
-        emit(job_id, {"id": box_id, "status": "running"})
-        t0 = time.time()
-        c = db(); c.autocommit = True; cur = c.cursor()
-        cur.execute(f"DROP EXTERNAL TABLE IF EXISTS {name}")
-        cur.execute(f"""
-            CREATE EXTERNAL TABLE {name} ({cols})
-            LOCATION ('pxf://{BUCKET}/{path}?PROFILE=s3:parquet&SERVER=elta_s3')
-            FORMAT 'CUSTOM' (FORMATTER='pxfwritable_import')
-        """)
-        cur.execute(f"SELECT count(*) FROM {name}")
-        rows = cur.fetchone()[0]
-        c.close()
-        emit(job_id, {"id": box_id, "status": "done", "rows": rows,
-                      "seconds": round(time.time() - t0, 1)})
-    except Exception as e:
-        emit(job_id, {"id": box_id, "status": "error", "error": str(e)})
-
-
-def _create_external_job(job_id):
-    # tasks = [sensor_sites, zones] + 14 tracks_<day> + 14 coop_<day>
-    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = [pool.submit(_create_one_external, job_id, *t) for t in tasks]
-        concurrent.futures.wait(futures)
-    finish(job_id, result={"message": "All 30 S3 objects read via PXF (configurable parallelism)"})
-
-
-@app.route("/api/step/create_external", methods=["POST"])
-def step_create_external():
-    return jsonify({"job_id": run_bg(_create_external_job)})` },
-
-  materialize: { title: 'Stage 2 · Materialize Native Tables', lang: 'python + sql · elta_control_api.py',
-    note: 'Route: POST /api/step/materialize — drops & recreates 4 native tables, loads 28 day-partitions in parallel, then builds GiST indexes.',
-    code: `def _materialize_job(job_id):
-    for t in ["track_points", "coop_points", "zones", "sensor_sites"]:
-        cur.execute(f"DROP TABLE IF EXISTS {t}")
-
-    cur.execute("""
-        CREATE TABLE track_points (
-          track_id text, sensor_id text, ts timestamp, lat float8, lon float8,
-          alt_m float8, speed_kt float8, heading_deg float8, rcs float8,
-          class_code text, confidence float8, geog geography(Point,4326)
-        ) WITH (appendonly=true, orientation=column, compresstype=zstd)
-        DISTRIBUTED BY (track_id)
-        PARTITION BY RANGE (ts)
-        (START ('2026-08-01') INCLUSIVE END ('2026-08-15') EXCLUSIVE
-         EVERY (INTERVAL '1 day'), DEFAULT PARTITION extra)
-    """)
-    cur.execute("""
-        CREATE TABLE coop_points (
-          contact_id text, ts timestamp, lat float8, lon float8, sog float8,
-          cog float8, contact_type text, declared_id text,
-          geog geography(Point,4326)
-        ) DISTRIBUTED REPLICATED
-    """)
-    # zones, sensor_sites: DISTRIBUTED REPLICATED (small dimension tables)
-
-    cur.execute("INSERT INTO sensor_sites SELECT sensor_id, lat, lon, type, "
-                "nominal_range_km, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
-                "FROM ext_sensor_sites")
-    cur.execute("INSERT INTO zones SELECT zone_id, name, zone_class, "
-                "ST_SetSRID(ST_GeomFromText(geom_wkt), 4326) FROM ext_zones")
-
-    # 14 track_points partitions + 14 coop_points batches, run concurrently:
-    #   INSERT INTO track_points SELECT ..., ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography
-    #   FROM ext_tracks_<day>
-    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = [pool.submit(_load_one_partition, job_id, *t) for t in tasks]
-        concurrent.futures.wait(futures)
-
-    cur.execute("CREATE INDEX track_points_geog_gix ON track_points USING GIST (geog)")
-    cur.execute("CREATE INDEX coop_points_geog_gix ON coop_points USING GIST (geog)")
-    cur.execute("CREATE INDEX zones_geom_gix ON zones USING GIST (geom)")
-    cur.execute("CREATE INDEX sensor_sites_geog_gix ON sensor_sites USING GIST (geog)")
-    cur.execute("ANALYZE track_points; ANALYZE coop_points; ANALYZE zones; ANALYZE sensor_sites")
-
-
-@app.route("/api/step/materialize", methods=["POST"])
-def step_materialize():
-    return jsonify({"job_id": run_bg(_materialize_job)})` },
-
-  zone: { title: 'Zone Incursion', lang: 'sql', note: 'Route: POST /api/step/zone_incursion — synchronous, ~0.9s on the full archive.',
-    code: `SELECT z.zone_id, z.name, count(*) AS incursions
-FROM track_points t JOIN zones z ON ST_Intersects(t.geog::geometry, z.geom)
-GROUP BY z.zone_id, z.name ORDER BY z.zone_id;` },
-
-  range: { title: 'Range Ring / CPA', lang: 'sql', note: 'Route: POST /api/step/range_ring?sensor_id=SNS-01 — synchronous, <1s.',
-    code: `SELECT t.track_id, t.class_code, min(ST_Distance(t.geog, s.geog)) AS cpa_m
-FROM track_points t, sensor_sites s
-WHERE s.sensor_id = %s AND ST_DWithin(t.geog, s.geog, 25000)
-GROUP BY t.track_id, t.class_code ORDER BY cpa_m ASC LIMIT 10;` },
-
-  corr: { title: 'Correlation / Anti-Join', lang: 'sql', note: 'Route: POST /api/step/correlation — job-based (background thread), ~130s. Needs SET optimizer = off for Greenplum to use the GiST index on this join shape.',
-    code: `SET optimizer = off;
-
-WITH matched_tracks AS (
-  SELECT DISTINCT t.track_id FROM track_points t
-  WHERE EXISTS (
-    SELECT 1 FROM coop_points c
-    WHERE ST_DWithin(t.geog, c.geog, 500)
-      AND abs(extract(epoch FROM t.ts - c.ts)) <= 120
-  )
-)
-SELECT
-  (SELECT count(DISTINCT track_id) FROM track_points) AS total_tracks,
-  (SELECT count(*) FROM matched_tracks) AS matched_tracks,
-  (SELECT count(DISTINCT track_id) FROM track_points)
-    - (SELECT count(*) FROM matched_tracks) AS unmatched_tracks;` },
-
-  live: { title: 'Live Feed — start_live_feed() / stop_live_feed()', lang: 'plpython3u · stored procedures',
-    note: 'Routes: POST /api/live/start, POST /api/live/stop, GET /api/live/status. The poller runs as its own OS process on the coordinator, tracked in live_feed_pid.',
-    code: `CREATE OR REPLACE FUNCTION public.start_live_feed()
-RETURNS text LANGUAGE plpython3u AS $$
-import subprocess, os
-
-row = plpy.execute("SELECT pid FROM live_feed_pid WHERE id = 1")
-existing_pid = row[0]['pid']
-if existing_pid is not None:
-    try:
-        os.kill(existing_pid, 0)  # still alive?
-        return f"Already running (pid {existing_pid})."
-    except OSError:
-        pass  # stale pid, ok to overwrite
-
-proc = subprocess.Popen(
-    ["/usr/bin/python3", "/home/gpadmin/live_poller.py",
-     "--interval", "5", "--points-per-batch", "8"],
-    stdout=open("/home/gpadmin/live_poller.log", "a"),
-    stderr=subprocess.STDOUT, start_new_session=True,
-)
-plpy.execute(f"UPDATE live_feed_pid SET pid = {proc.pid}, started_at = now() "
-             f"WHERE id = 1")
-return f"Started live feed, pid {proc.pid}"
-$$;
-
-CREATE OR REPLACE FUNCTION public.stop_live_feed()
-RETURNS text LANGUAGE plpython3u AS $$
-import os, signal
-
-row = plpy.execute("SELECT pid FROM live_feed_pid WHERE id = 1")
-pid = row[0]['pid']
-if pid is None:
-    return "Not running."
-try:
-    os.kill(pid, signal.SIGTERM)
-    msg = f"Stopped live feed (pid {pid})"
-except OSError as e:
-    msg = f"Process {pid} was not running ({e}); clearing record."
-plpy.execute("UPDATE live_feed_pid SET pid = NULL, started_at = NULL WHERE id = 1")
-return msg
-$$;` },
-
-  monitor: { title: 'Monitoring & Control', lang: 'python + sql · elta_control_api.py',
-    note: 'Routes: GET /api/monitor/activity, POST /api/monitor/kill/<pid>, POST /api/monitor/fire_runaway.',
-    code: `@app.route("/api/monitor/activity")
-def monitor_activity():
-    cur.execute("""
-        SELECT pid, usename, state,
-               extract(epoch FROM now() - query_start) AS running_for,
-               left(query, 140) AS query
-        FROM pg_stat_activity
-        WHERE state = 'active' AND query NOT ILIKE '%pg_stat_activity%'
-        ORDER BY query_start
-    """)
-    return jsonify({"rows": [...]})
-
-
-@app.route("/api/monitor/kill/<int:pid>", methods=["POST"])
-def monitor_kill(pid):
-    cur.execute("SELECT pg_cancel_backend(%s)", (pid,))
-    return jsonify({"pid": pid, "cancelled": cur.fetchone()[0]})
-
-
-@app.route("/api/monitor/fire_runaway", methods=["POST"])
-def fire_runaway():
-    def _runaway():
-        cur.execute("""
-            SELECT DISTINCT t.track_id FROM track_points t
-            WHERE NOT EXISTS (
-              SELECT 1 FROM coop_points c
-              WHERE ST_DWithin(t.geog, c.geog, 500)
-                AND abs(extract(epoch FROM t.ts - c.ts)) <= 120
-            )
-        """)
-        cur.fetchall()
-    threading.Thread(target=_runaway, daemon=True).start()
-    return jsonify({"message": "Runaway query fired in background"})` },
+  reset: {title:'Reset isolated demo', lang:'workflow', note:'Requires both write flags. Deletes demo objects only.', code:'Stop synthetic writer; truncate live_tracks; drop analytical tables; drop the active mode source tables.'},
+  external: {title:'Source loading', lang:'workflow', note:'app/local_source.py and app/elta_control_api.py are authoritative.', code:'Local: validate 30 CSV hashes/headers; stream gzip-decoded CSV using COPY source_table FROM STDIN WITH (FORMAT CSV, HEADER TRUE). Each file commits independently.\nS3 mode only: create and read PXF external tables.'},
+  materialize: {title:'Build spatial analytical tables', lang:'sql', note:'Recreates demo tables; local mode uses heap track storage with daily partitions.', code:'INSERT INTO track_points SELECT ..., ST_SetSRID(ST_MakePoint(lon,lat),4326)::geography FROM src_tracks_YYYYMMDD;\nCREATE INDEX track_points_geog_gix ON track_points USING GIST(geog);'},
+  zone: {title:'Zone incursion', lang:'sql', code:'SELECT z.zone_id, count(*) FROM track_points t JOIN zones z ON ST_Intersects(t.geog::geometry,z.geom) GROUP BY z.zone_id;'},
+  range: {title:'Range / CPA', lang:'sql', code:'SELECT t.track_id, min(ST_Distance(t.geog,s.geog)) FROM track_points t, sensor_sites s WHERE s.sensor_id = \'SNS-01\' AND ST_DWithin(t.geog,s.geog,25000) GROUP BY t.track_id;'},
+  corr: {title:'Correlation', lang:'sql', note:'See API for full aggregation and optimizer settings.', code:'EXISTS (SELECT 1 FROM coop_points c WHERE ST_DWithin(t.geog,c.geog,500) AND abs(extract(epoch FROM t.ts-c.ts)) <= 120)'},
+  live: {title:'Reconstructed local synthetic live writer', lang:'workflow', note:'No stored procedures, S3 poller or plpython extension needed.', code:'app/live_feed.py generates 20 local synthetic observations about every 2 seconds; inserts via the database connection; retains 15 minutes. Stop joins the writer thread.'},
+  monitor: {title:'Monitor / cancel own demo sessions', lang:'sql', note:'Control disabled by default; requires explicit approval.', code:"SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND application_name='elta-demo';\n-- Cancellation also excludes the current backend and applies the same scope predicates."}
 };
 
 function highlight(code, lang) {
@@ -520,20 +295,35 @@ pingHealth();
 setInterval(pingHealth, 6000);
 
 // ---------- Table status ----------
+let sourceMode = 'local';
+let configReady;
+function ensureConfig() {
+  if (!configReady) configReady = api('/api/config').then(c => {
+    sourceMode = c.source_mode;
+    document.getElementById('sourceTitle').textContent = sourceMode === 'local' ? 'Stage 1 · Local CSV → Greenplum' : 'Stage 1 · Optional S3-compatible / PXF';
+    document.getElementById('sourceDescription').textContent = sourceMode === 'local' ? `Dataset: ${c.dataset}. COPY from 30 bundled files into real source tables; no cloud/PXF.` : 'Reads 30 Parquet objects through the configured PXF server; metadata only.';
+    document.getElementById('btnExternal').textContent = sourceMode === 'local' ? 'Load Local Source Files' : 'Create / Refresh PXF Tables';
+    return c;
+  }).catch(e => { configReady = null; throw e; });
+  return configReady;
+}
 const STAT_LABELS = {
   ext_sensor_sites: 'ext_sensor_sites', ext_zones: 'ext_zones', track_points: 'track_points',
   coop_points: 'coop_points', zones: 'zones', sensor_sites: 'sensor_sites', live_tracks: 'live_tracks'
 };
 async function refreshStatus() {
   try {
+    await ensureConfig();
     const data = await api('/api/status');
     const grid = document.getElementById('statGrid');
     grid.innerHTML = '';
     for (const [key, label] of Object.entries(STAT_LABELS)) {
-      const v = data[key];
+      const displayKey = sourceMode === 'local' ? key.replace(/^ext_/, 'src_') : key;
+      const displayLabel = sourceMode === 'local' ? label.replace(/^ext_/, 'src_') : label;
+      const v = data[displayKey];
       const el = document.createElement('div');
       el.className = 'stat';
-      el.innerHTML = `<div class="n">${v === null || v === undefined ? '—' : v.toLocaleString()}</div><div class="l">${label}</div>`;
+      el.innerHTML = `<div class="n">${v === null || v === undefined ? '—' : v.toLocaleString()}</div><div class="l">${displayLabel}</div>`;
       grid.appendChild(el);
     }
   } catch (e) { /* ignore transient errors */ }
@@ -619,17 +409,18 @@ function resetItems() {
     const day = `2026-08-${String(d).padStart(2, '0')}`.replace(/-/g, '');
     items.push({ id: `drop_ext_coop_${day}`, group: 'external tables', label: `DROP ext_coop_${day}` });
   }
-  return items;
+  return sourceMode === 'local' ? items.map(it => ({...it, id:it.id.replace('drop_ext_', 'drop_src_'), group:it.group.replace('external tables','local source tables'), label:it.label.replace('ext_', 'src_')})) : items;
 }
 
 document.getElementById('btnReset').addEventListener('click', async () => {
-  if (!confirm('This permanently drops ALL native and external demo tables, truncates live_tracks, and stops the live feed. Continue?')) return;
+  if (!confirm('This permanently drops the analytical and active-source demo tables, truncates live_tracks, and stops the live feed. Continue?')) return;
   const btn = document.getElementById('btnReset');
   const msg = document.getElementById('msgReset');
   const progWrap = document.getElementById('progReset');
   const progText = document.getElementById('progResetText');
   btn.disabled = true; msg.textContent = ''; msg.className = 'msg';
   try {
+    await ensureConfig();
     const items = resetItems();
     const boxEls = buildBoxGrid('gridReset', items);
     progWrap.style.display = 'flex';
@@ -654,6 +445,7 @@ document.getElementById('btnReset').addEventListener('click', async () => {
 let inventoryItems = null;
 async function ensureInventory() {
   if (inventoryItems) return inventoryItems;
+  await ensureConfig();
   const data = await api('/api/inventory');
   inventoryItems = data.items;
   return inventoryItems;

@@ -1,27 +1,15 @@
-# Readiness and gaps — read before taking the kit onsite
-## Included
-- ELTA dashboard and API recovered from the lab, then adapted for customer configuration.
-- Offline HTML presentation, editable PPTX, PDF, English and Hebrew recordings, narration/subtitles.
-- Both generated datasets already included; PyArrow is needed only to regenerate them.
-- Dependency wheels staged for **Linux x86-64 / CPython 3.11**. Universal wheels plus compatible manylinux wheels are included; these are not Mac/Windows/ARM packages.
-- PXF configuration example, application setup/preflight, bootstrap SQL, acceptance SQL, manifest and checksums.
-## Reconstructed, not recovered from the original database
-- Synthetic data generator and both datasets. Their columns/object paths match the recovered API.
-- `app/live_feed.py`: an in-process synthetic writer, approximately 20 rows every 2 seconds with 15-minute retention. It does **not** reproduce the original `live_poller.py`, S3 streaming or stored functions.
-- Live-table SQL bootstrap. Original live-feed database functions are deliberately not required.
-## Customer must supply / approve
-1. Exact licensed TDI/Greenplum release and deployment architecture; platform installer, entitlements and approved vendor documentation. Reference lab skill described GP 7.7.1/PostGIS 3.3.2, but the database was unavailable and those versions could not be independently verified at packaging time.
-2. Vendor-supported PXF build and `s3:parquet` compatibility; PostGIS extension binaries matching that Greenplum/OS release; PXF extension/formatter registration.
-3. Linux OS and repository packages, Python 3.11 with venv/pip, AWS CLI if using the included uploader, DNS/NTP, certificates and CA truststores.
-4. Existing isolated S3-compatible bucket, actual endpoint/vendor/version, tested path-style/TLS settings, capacity and access policies. The deck proposes vSAN S3-compatible storage; the actual customer implementation must be confirmed.
-5. Demo database owner, authentication method, database/PXF object privileges, network rules and a maintenance/demo window.
-6. Third-party license/security review and customer transfer/scanning approval for decks, media, Python wheels and synthetic geospatial content.
-7. End-to-end acceptance at the customer, first with smoke data, then presentation data. Current package validation does not substitute for this.
-## Not bundled
-- TDI controller OVA, Greenplum/PostGIS/PXF installers, licenses, OS images, AWS CLI/Python installers, Java packages or customer certificates.
-- Original Parquet objects, original database dump, original live poller/functions, credentials, SSH keys, lab service configuration, customer production data.
-- Unrelated World Cup/Retail demos, commercial proposals or pricing.
-## Platform vs POC scope
-The existing TDI Installation SOW v1.2 describes installation/initial configuration and explicitly excludes POC data loading, use-case workflows and query development. This kit includes POC application material; agree a separate customer-approved demo/POC scope rather than treating it as automatically covered by that SOW.
-## Release status
-Prepared for transfer and target testing, **not certified air-gapped and not customer-installed**. See `VALIDATION.md` for tests actually executed. Do not promise original counts of matched/unmatched tracks, original screenshots or original timings with reconstructed data.
+# Readiness and gaps — disconnected customer
+## Included and required for the default path
+All demo source code, synthetic CSV files, generation/verification scripts, SQL, configuration templates, presentations and local Python wheels are in the repository. Local CSV mode needs Greenplum/PostGIS and the Python app dependencies, not Amazon, S3, PXF, AWS CLI, PyArrow, Docker, npm or CDN access.
+## Already installed? Do not reinstall
+Have the DBA check Greenplum version and PostGIS activation **in the demo database**. Existing matching platform components need verification/permissions only. PostGIS files installed on hosts and the extension activated in a database are different checks.
+## Missing platform components
+Read `06_AIRGAP_HE.md` and `02_INSTALLATION.md`: obtain matching authorized Greenplum/PostGIS packages and every OS/runtime dependency in an approved staging environment, verify signatures/licenses, transfer through customer controls and install without external repositories. There is no generic safe platform installer here.
+`offline/PLATFORM_MEDIA_REQUIRED.json` explicitly lists what is not bundled: licensed Greenplum, matching PostGIS build, OS/Python/venv/pip installers and supported psql if needed. A controller OVA is not a substitute for a working Greenplum cluster. Do not claim bare-machine readiness until this inventory is complete.
+## Target compatibility
+The bundled app wheels target Linux x86-64 CPython 3.11. Full optional PyArrow regeneration also requires the included manylinux_2_28 wheel's glibc baseline; the local CSV path does not use it. Mac/Windows/ARM/other Python wheels and OS installers are not included. Customer OS, CPU, Python and Greenplum/PostGIS versions remain to be confirmed.
+## Source and deployment limits
+Data/live writer are reconstructed, not original exports. Default local track storage uses heap with daily partitions and GiST indexes; optional S3 retains recovered column-store DDL. Check actual Greenplum/PostGIS version support, privileges and capacity; replication and indexes consume more space than compressed files.
+No customer installation, DB load, platform update or live environment mutation was performed as part of the repository update. Full isolated target/runtime/performance acceptance is pending. Pattern screening/unit tests are not security certification.
+## Scope and approval
+Agree POC data loading and demonstration scope separately from platform installation. Transfer only approved synthetic/public presentation material; no live customer information or secrets in this repository.

@@ -39,6 +39,4 @@ corr_1..4                  צלילה: קורלציה / anti-join
 live_1..4                  צלילה: פיד חי וניטור
 ELTA_TDI_Demo_Summary.pdf  מסמך הסיכום
 
-גיבוי מקוון / Online copy
--------------------------
-https://eltatdideck17276.z6.web.core.windows.net/
+Disconnected customer copy: all deck resources are local; no online backup is needed.

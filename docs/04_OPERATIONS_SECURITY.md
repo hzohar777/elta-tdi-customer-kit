@@ -1,36 +1,25 @@
-# Operations, security, offline staging and rollback
-## Security boundaries
-- Bind only to 127.0.0.1 and use SSH tunneling. The demo has no user authentication/TLS/reverse proxy; do not expose port 8899 directly on customer networks. A real remote service requires customer-approved authentication/TLS and hardening first.
-- No wildcard CORS. Browser mutations require a custom acknowledgement header and same-origin checks. These are not authorization against a local process/operator.
-- Explicit dedicated `elta_demo` DB, dedicated non-admin owner, 10-second connection timeout, 10-minute query timeout. Network/role isolation remains required; the name check is not a full authorization system.
-- Write flags default off. Table recreation requires a second flag; monitor actions require a third. Queries may still consume significant resources even when called “read-only”.
-- All API sessions use application_name `elta-demo`; monitor cancellation filters by database, role and this label, but that label alone is not a security boundary.
-- One API process only: jobs, stage lock and live feed live in memory. Do not use multiple workers or replicas. Restart loses job tracking and stops the synthetic writer; database queries/commits may have completed partially, so inspect state before retrying.
-- The original application's error/connection cleanup is demo-grade. Inspect service/database logs and cancel outstanding demo queries after failed stages. No automatic customer-data cleanup is performed.
-- Protect credential files and logs, sanitize support bundles, keep credentials/certificates outside this transferable directory, and use the customer's secret-management policy.
-## Offline readiness
-The included wheelhouse targets Linux x86-64 CPython 3.11. It contains pinned direct packages and resolved transitive wheels at packaging time. Hashes cover them in SHA256SUMS; full wheel filenames/versions are in MANIFEST.json. Obtain customer license/security approval before use.
-On the target, `scripts/setup.sh --offline` installs app requirements with `--no-index`. Data is already generated; regeneration additionally needs `pip install --no-index --find-links offline/wheels -r requirements-data.txt` in the chosen venv. The wheelhouse does not install Python, lib-system dependencies, OS, Java, Greenplum, PXF, PostGIS, psql or AWS CLI.
-If rebuilding on a connected staging machine, run `scripts/stage_wheels.sh`; adjust platform/Python flags for the real target. Test a clean installation on an identical target image with network disabled. Rebuild hashes/archive after every change.
-Do not call this kit fully air-gap ready until all platform/OS/tool media, CAs and dependencies have been approved, staged and tested offline. The static deck does not require a live database; ignore its optional online backup link.
+# Operations, security and rollback — disconnected deployment
+## Boundaries
+Bind API to 127.0.0.1; use an approved tunnel or separately secured authenticated gateway. This demo has no production authentication/TLS stack. No wildcard CORS; POST acknowledgement/origin/write flags are not substitutes for OS/network/role isolation.
+Dedicated elta_demo and non-admin owner only. Local mode requires no cloud settings; it validates source-file allowlist/headers/hashes and checks counts before analytic replacement. Each local source load is a transaction; the full 30-file load and materialization are NOT atomic. Stage errors can leave partial state; correct the issue and rerun on the isolated demo, not on customer data.
+One API process, one operator: in-memory jobs/locks/live writer do not coordinate across processes or survive restart. Do not run the CLI loader with the API active. DB connections use application_name=elta-demo, 10-second connect timeout, 10-minute statement timeout. Monitoring filters own DB/user/app; the application label alone is not an authorization boundary.
+Protect secrets/certificates outside the transferable kit, pass credentials through approved libpq/secret mechanisms, redact support logs and do not publish customer configuration/data to GitHub. All platform installs require the customer's DBA/security process.
+## Strict offline installation
+scripts/setup.sh accepts offline only. It resolves binary packages from offline/wheels, uses --no-index, disables pip version checks and rejects --online. It does not invoke yum/dnf/apt/npm/docker or download Python/OS/platform packages. Existing Python/pip/venv and compatible Linux x86-64 CPython 3.11 are prerequisites. Wrong target/missing wheel must fail, not use an internet fallback.
+Connected staging tools are separate and explicit opt-in. They are never a customer install step. Before transfer verify signatures/licenses and inventory of vendor/OS/runtime packages if those components are missing. Do not enable external repositories inside ELTA.
+The old Parquet/S3 assets are optional. PyArrow is unnecessary for CSV generation/verification/loading. Static presentations use local assets; historical references in pictures/recordings are not live network dependencies.
 ## Troubleshooting
-- API health succeeds but tables fail: health is process-only. Run read-only preflight; check DB route/TLS/auth and `live_tracks` bootstrap.
-- HTTP 403: disabled flags, missing custom header, or cross-origin request. Use the served dashboard; enable only the approved flags and restart.
-- HTTP 409: another background stage owns the process lock. Poll its job and wait.
-- PXF formatter/profile missing: DBA verifies the matching PXF installation/DB registration; do not swap PostgreSQL packages into Greenplum.
-- S3 read failure: verify exact bucket paths, endpoint, S3 policy, path-style configuration, every PXF host's connectivity and its JVM CA trust. AWS CLI success from the laptop is not sufficient.
-- Parquet type mismatch: confirm matching generated files, PXF version and Parquet timestamp support. Start with smoke data. Do not mix World Cup data or both dataset versions.
-- `permission denied`: verify dedicated object ownership and release-specific external-table privileges. Do not change API user to gpadmin.
-- GiST/append-only/partition DDL errors: the recovered materialization SQL is version-sensitive, uses column-oriented zstd track tables and GiST indexes. Have the DBA check the **actual Greenplum release's** support for this combination. Any approved storage/index adaptation must be re-tested and documented before claiming readiness.
-- Correlation too slow: stop/cancel only demo queries, lower dataset size or concurrency and inspect the plan with the DBA. Replicated cooperative data and overlapping synthetic paths can be expensive.
-- Live feed not growing: bootstrap table/permissions, inspect `/api/live/status` error, ensure only one API process and verify write flags.
-- Old embedded dashboard “View Script” snippets mention stored procedures: these are labeled historical examples. The shipped Python files are authoritative; kit live control uses no stored functions.
-## Shutdown and rollback
-1. Stop the live feed and wait for it to stop. Finish/cancel outstanding demo-only database jobs using approved procedures.
-2. Ctrl-C the foreground API, or have the administrator stop its optional service. Close SSH tunnels.
-3. Return protected environment write flags to `no`.
-4. Retain logs, acceptance results and as-built settings without credentials.
-5. Remove the application venv/directory only if customer policy allows and no required logs are lost.
-6. The DBA may remove the **entire dedicated demo database/role** only after verifying target identity, ownership, dependencies and explicit customer approval. No automatic DROP DATABASE or cluster teardown script is supplied.
-7. Storage administrators may remove only the isolated synthetic objects/bucket after explicit approval. The uploader never deletes objects, and rollback is not implemented as a blanket S3 delete.
-Partial stages commit file-by-file. A failed load is not atomic; correct the issue and recreate/materialize the isolated demo tables rather than assuming a rollback occurred.
+- Health OK, DB fails: health is process-only; run preflight and check internal network, TLS/CA, protected authentication, dedicated role/database and PostGIS.
+- Local CSV checksum/header/path failure: use the full approved repo copy, check SHA256SUMS and dataset identity; do not bypass integrity checks.
+- Stage 2 source count failure: complete Stage 1 with the same selected dataset first; it intentionally checks before dropping analytics.
+- 403: write/recreation/monitor flags, acknowledgement header or origin. Restart after protected environment changes. Use the served dashboard, not file://.
+- 409: wait for the current background stage; do not start another loader process to bypass the lock.
+- COPY error: confirm UTF-8/header columns, owner rights, supported GP COPY syntax and complete files. Data flows over the DB connection, not through server-side file paths or COPY PROGRAM.
+- Partition/GiST DDL error: DBA checks exact GP/PostGIS version. Local mode uses heap storage; optional recovered S3 DDL uses column-oriented zstd and needs independent compatibility validation.
+- Correlation slow: lower dataset/concurrency, inspect plans with DBA, cancel only demo jobs. Replicated cooperative data and overlapping synthetic paths can be expensive.
+- Live not growing: bootstrap sql/01_bootstrap.sql, inspect /api/live/status error, writer flags and table ownership.
+- PXF errors in local mode: unexpected; verify ELTA_SOURCE_MODE=local. PXF troubleshooting only applies to separately enabled S3 mode.
+## Shutdown / rollback
+Stop live writer; finish/cancel only approved demo DB jobs; stop API/CLI/tunnel; restore write flags=no. Preserve sanitized logs/acceptance/as-built evidence. No automatic cluster teardown, DROP DATABASE or S3 deletion script is provided. DBA removes dedicated demo objects/database/role only after explicit target/ownership/customer approval. System/platform package rollback follows vendor/customer procedure, not this application script.
+## Repeatable in-repo metadata
+Use python3 -B scripts/build_transfer.py --metadata-only to regenerate handbook, inventory and checksums without an archive. This repository update does not modify previous external transfer ZIPs or any lab/customer system.
